@@ -1,6 +1,6 @@
 import { AppLang } from '../i18n/I18nContext';
 
-const CACHE_KEY = 'batiment54_translations_v2';
+const CACHE_KEY = 'batiment54_translations_v3';
 
 export interface TranslationResult {
   translatedText: string;
@@ -49,7 +49,7 @@ if (typeof window !== 'undefined') {
 export function detectTextLanguage(text: string): AppLang {
   const arabicChars = (text.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/g) ?? []).length;
   const latinChars = (text.match(/[A-Za-zÀ-ÖØ-öø-ÿ]/g) ?? []).length;
-  if (arabicChars > 0 && arabicChars >= latinChars * 0.35) {
+  if (arabicChars >= 2 && arabicChars >= latinChars * 0.25) {
     return 'ar';
   }
   return 'fr';
@@ -67,6 +67,40 @@ export function getCachedTranslation(text: string, targetLang: AppLang): Transla
   return memoryCache.get(makeCacheKey(text, targetLang)) ?? null;
 }
 
+async function fetchSingleTranslation(item: QueueItem): Promise<TranslationResult> {
+  const response = await fetch('/api/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: item.text, targetLang: item.targetLang }),
+  });
+  const data = (await response.json().catch(() => ({}))) as Partial<TranslationResult> & { error?: string };
+  if (!response.ok || !data.translatedText) {
+    throw new Error(data.error ?? 'Échec de la traduction automatique.');
+  }
+  return {
+    translatedText: data.translatedText,
+    sourceLang: data.sourceLang ?? detectTextLanguage(item.text),
+    targetLang: data.targetLang ?? item.targetLang,
+  };
+}
+
+async function resolveWithSingleFallback(items: QueueItem[]) {
+  await Promise.all(
+    items.map(async (item) => {
+      try {
+        const result = await fetchSingleTranslation(item);
+        memoryCache.set(item.cacheKey, result);
+        saveCacheToStorage();
+        item.resolve(result);
+      } catch (err) {
+        item.reject(err);
+      } finally {
+        inflightRequests.delete(item.cacheKey);
+      }
+    })
+  );
+}
+
 async function flushBatchQueue() {
   const current = batchQueue;
   batchQueue = [];
@@ -76,30 +110,7 @@ async function flushBatchQueue() {
 
   // Single item uses direct low-latency endpoint
   if (current.length === 1) {
-    const item = current[0];
-    try {
-      const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: item.text, targetLang: item.targetLang }),
-      });
-      const data = (await response.json().catch(() => ({}))) as Partial<TranslationResult> & { error?: string };
-      if (!response.ok || !data.translatedText) {
-        throw new Error(data.error ?? 'Échec de la traduction automatique.');
-      }
-      const result: TranslationResult = {
-        translatedText: data.translatedText,
-        sourceLang: data.sourceLang ?? detectTextLanguage(item.text),
-        targetLang: data.targetLang ?? item.targetLang,
-      };
-      memoryCache.set(item.cacheKey, result);
-      saveCacheToStorage();
-      item.resolve(result);
-    } catch (err) {
-      item.reject(err);
-    } finally {
-      inflightRequests.delete(item.cacheKey);
-    }
+    await resolveWithSingleFallback(current);
     return;
   }
 
@@ -118,25 +129,28 @@ async function flushBatchQueue() {
     };
 
     if (!response.ok || !Array.isArray(data.results)) {
-      throw new Error(data.error ?? 'Échec de la traduction groupée.');
+      await resolveWithSingleFallback(current);
+      return;
     }
 
+    const missing: QueueItem[] = [];
     current.forEach((item, idx) => {
       const res = data.results?.[idx];
       if (res && res.translatedText) {
         memoryCache.set(item.cacheKey, res);
         item.resolve(res);
+        inflightRequests.delete(item.cacheKey);
       } else {
-        item.reject(new Error('Traduction indisponible pour ce message.'));
+        missing.push(item);
       }
-      inflightRequests.delete(item.cacheKey);
     });
     saveCacheToStorage();
-  } catch (err) {
-    current.forEach((item) => {
-      item.reject(err);
-      inflightRequests.delete(item.cacheKey);
-    });
+
+    if (missing.length > 0) {
+      await resolveWithSingleFallback(missing);
+    }
+  } catch {
+    await resolveWithSingleFallback(current);
   }
 }
 

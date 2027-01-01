@@ -78,6 +78,7 @@ const CommentNode: React.FC<CommentNodeProps> = ({
   onLike,
   onReply,
 }) => {
+  const { lang, t } = useI18n();
   const [replying, setReplying] = useState(false);
   const [replyText, setReplyText] = useState('');
   const author = usersById.get(comment.authorId);
@@ -92,7 +93,7 @@ const CommentNode: React.FC<CommentNodeProps> = ({
   };
 
   return (
-    <div className={depth > 0 ? 'ml-8 mt-2.5 sm:ml-10' : 'mt-3'}>
+    <div className={depth > 0 ? 'ms-8 mt-2.5 sm:ms-10' : 'mt-3'}>
       <div className="flex items-start gap-2.5">
         <Avatar user={author} size={depth > 0 ? 'xs' : 'sm'} />
         <div className="min-w-0 flex-1">
@@ -119,7 +120,8 @@ const CommentNode: React.FC<CommentNodeProps> = ({
                 liked ? 'text-[#A63D32]' : ''
               }`}
             >
-              J’aime{comment.likes.length > 0 ? ` (${comment.likes.length})` : ''}
+              {lang === 'ar' ? 'أعجبني' : 'J’aime'}
+              {comment.likes.length > 0 ? ` (${comment.likes.length})` : ''}
             </button>
             {depth < 2 && (
               <button
@@ -127,7 +129,7 @@ const CommentNode: React.FC<CommentNodeProps> = ({
                 onClick={() => setReplying((p) => !p)}
                 className="font-medium transition-colors hover:text-[#A63D32]"
               >
-                Répondre
+                {t.reply}
               </button>
             )}
           </div>
@@ -139,13 +141,17 @@ const CommentNode: React.FC<CommentNodeProps> = ({
                 autoFocus
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder={`Répondre à ${author?.fullName.split(' ')[0] ?? 'ce commentaire'}…`}
+                placeholder={
+                  lang === 'ar'
+                    ? `رد على ${author?.fullName.split(' ')[0] ?? 'هذا التعليق'}…`
+                    : `Répondre à ${author?.fullName.split(' ')[0] ?? 'ce commentaire'}…`
+                }
                 className="h-9 flex-1 rounded-full border border-[#DCD7CE] bg-white px-3.5 text-xs text-[#2C2420] focus:border-[#A63D32] focus:outline-none"
               />
               <button
                 type="submit"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#A63D32] text-white hover:bg-[#8C3127]"
-                aria-label="Envoyer la réponse"
+                aria-label={lang === 'ar' ? 'إرسال الرد' : 'Envoyer la réponse'}
               >
                 <Send className="h-3.5 w-3.5" />
               </button>

@@ -194,10 +194,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                     className="fixed inset-0 z-30"
                     onClick={() => setShowNotifMenu(false)}
                   />
-                  <div className="absolute right-0 top-12 z-40 w-[330px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white shadow-xl">
+                  <div className="absolute end-0 top-12 z-40 w-[330px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white shadow-xl">
                     <div className="flex items-center justify-between border-b border-[#EAE6DF] px-4 py-3">
                       <span className="font-display text-sm font-semibold text-[#2C2420]">
-                        Notifications
+                        {t.navNotifications}
                       </span>
                       {unreadNotifications.length > 0 && (
                         <button
@@ -205,14 +205,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                           onClick={onMarkAllNotificationsRead}
                           className="text-xs font-medium text-[#A63D32] hover:underline"
                         >
-                          Tout marquer lu
+                          {t.markAllRead}
                         </button>
                       )}
                     </div>
                     <div className="slim-scroll max-h-80 divide-y divide-[#F0EDE7] overflow-y-auto">
                       {unreadNotifications.length === 0 ? (
                         <div className="px-4 py-8 text-center text-xs text-[#847871]">
-                          Aucune nouvelle notification.
+                          {lang === 'ar' ? 'لا توجد إشعارات جديدة.' : 'Aucune nouvelle notification.'}
                         </div>
                       ) : (
                         unreadNotifications.slice(0, 6).map((n) => (
@@ -223,7 +223,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                               setShowNotifMenu(false);
                               onNotificationClick(n);
                             }}
-                            className="block w-full px-4 py-3 text-left transition-colors hover:bg-[#FBF7F2]"
+                            className="block w-full px-4 py-3 text-start transition-colors hover:bg-[#FBF7F2]"
                           >
                             <div className="flex items-baseline justify-between gap-2">
                               <span className="text-xs font-semibold text-[#2C2420]">
@@ -248,7 +248,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       }}
                       className="block w-full border-t border-[#EAE6DF] bg-[#FBF7F2] px-4 py-2.5 text-center text-xs font-medium text-[#A63D32] hover:bg-[#F4EDE4]"
                     >
-                      Voir toutes les notifications
+                      {lang === 'ar' ? 'عرض جميع الإشعارات' : 'Voir toutes les notifications'}
                     </button>
                   </div>
                 </>
@@ -259,8 +259,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={onLogout}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F2EF] text-[#5C514B] transition-colors hover:bg-[#E7E4DD] hover:text-[#2C2420]"
-              title="Se déconnecter"
-              aria-label="Se déconnecter"
+              title={t.logout}
+              aria-label={t.logout}
             >
               <LogOut className="h-[17px] w-[17px]" />
             </button>

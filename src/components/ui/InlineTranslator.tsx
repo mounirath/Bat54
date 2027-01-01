@@ -64,6 +64,7 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
     if (!needsAutoTranslate) {
       if (!autoTrigger) return;
       setVisible(false);
+      setError('');
       return;
     }
 
@@ -74,10 +75,13 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
       setTargetLang(cached.targetLang);
       setVisible(true);
       setLoading(false);
+      setError('');
       return;
     }
 
     let active = true;
+    setTranslated(null);
+    setVisible(false);
     setLoading(true);
     setError('');
     translateText(text, lang)
@@ -90,7 +94,13 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : 'Erreur de traduction');
+        setError(
+          err instanceof Error
+            ? err.message
+            : lang === 'ar'
+              ? 'خطأ في الترجمة'
+              : 'Erreur de traduction'
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -140,9 +150,20 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
       </button>
 
       {error && (
-        <p className={`mt-1 text-[11px] ${onDark ? 'text-[#FFE0D9]' : 'text-[#A63D32]'}`}>
-          {error}
-        </p>
+        <div
+          className={`mt-1 flex flex-wrap items-center gap-2 text-[11px] ${
+            onDark ? 'text-[#FFE0D9]' : 'text-[#A63D32]'
+          }`}
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void runTranslation(desiredTarget)}
+            className={`font-semibold underline ${onDark ? 'text-white' : 'text-[#8C3127]'}`}
+          >
+            {lang === 'ar' ? 'إعادة المحاولة' : 'Réessayer'}
+          </button>
+        </div>
       )}
 
       {visible && translated && (

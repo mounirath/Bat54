@@ -33,7 +33,7 @@ function getGeminiClient(): GoogleGenAI | null {
 function detectLanguage(text: string): 'ar' | 'fr' {
   const arabicChars = (text.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/g) ?? []).length;
   const latinChars = (text.match(/[A-Za-zÀ-ÖØ-öø-ÿ]/g) ?? []).length;
-  if (arabicChars > 0 && arabicChars >= latinChars * 0.35) {
+  if (arabicChars >= 2 && arabicChars >= latinChars * 0.25) {
     return 'ar';
   }
   return 'fr';
@@ -48,6 +48,65 @@ function resolveTarget(text: string, requested?: unknown): { sourceLang: 'fr' | 
         ? 'fr'
         : 'ar';
   return { sourceLang, targetLang };
+}
+
+function cleanTranslatedText(raw: string): string {
+  let out = raw.trim();
+  if (
+    (out.startsWith('"') && out.endsWith('"')) ||
+    (out.startsWith('“') && out.endsWith('”'))
+  ) {
+    out = out.slice(1, -1).trim();
+  }
+  return out;
+}
+
+function extractJsonArray(raw: string): Array<{ i: number; translatedText: string }> {
+  const stripped = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const parsed = JSON.parse(stripped);
+  if (!Array.isArray(parsed)) {
+    throw new Error('Batch response is not a JSON array');
+  }
+  return parsed as Array<{ i: number; translatedText: string }>;
+}
+
+const CONDO_GLOSSARY_NOTE =
+  'Glossaire du bâtiment : syndic = إدارة العمارة, copropriété = الملكية المشتركة, ascenseur = المصعد, étage = الطابق, RDC (rez-de-chaussée) = الطابق الأرضي, cotisation = المستحق / الاشتراك, travaux = الأشغال, interphone = الإنترفون, badge = البطاقة / المفتاح الإلكتروني, boîte aux lettres = صندوق البريد, parking = موقف السيارات, terrasse = السطح, hall = المدخل, voisin = جار, Appt = شقة. Comprends également les expressions courantes en darja/arabe maghrébin et traduis-les en français clair et respectueux.';
+
+async function translateSingleWithGemini(
+  ai: GoogleGenAI,
+  text: string,
+  sourceLang: 'fr' | 'ar',
+  targetLang: 'fr' | 'ar'
+): Promise<{ translatedText: string; sourceLang: 'fr' | 'ar'; targetLang: 'fr' | 'ar' }> {
+  if (sourceLang === targetLang) {
+    return { translatedText: text, sourceLang, targetLang };
+  }
+  const targetName =
+    targetLang === 'ar'
+      ? 'arabe moderne standard clair, naturel et accessible à tous'
+      : 'français naturel, clair, poli et courant';
+  const sourceName = sourceLang === 'ar' ? 'arabe' : 'français';
+
+  const interaction = await ai.interactions.create({
+    model: 'gemini-helium',
+    input: text,
+    system_instruction: `Tu es un traducteur instantané bilingue expert pour l'application de copropriété "Bâtiment 54". Traduis fidèlement et naturellement du ${sourceName} vers le ${targetName}. ${CONDO_GLOSSARY_NOTE} Préserve le ton, les emojis, les noms propres, les numéros d'appartement (ex: Appt 04), les dates, les heures, les montants en euros et les retours à la ligne. Renvoie UNIQUEMENT le texte traduit, sans guillemets ni commentaire.`,
+    generation_config: {
+      thinking_level: 'minimal',
+    },
+    store: false,
+  });
+
+  const translatedText = cleanTranslatedText(interaction.output_text ?? '');
+  if (!translatedText) {
+    throw new Error('EMPTY_TRANSLATION');
+  }
+  return { translatedText, sourceLang, targetLang };
 }
 
 function handleGeminiError(error: unknown, res: express.Response) {
@@ -91,6 +150,11 @@ async function startServer() {
 
       const trimmed = text.trim();
       const { sourceLang, targetLang } = resolveTarget(trimmed, reqTarget);
+      if (sourceLang === targetLang) {
+        res.json({ translatedText: trimmed, sourceLang, targetLang, cached: true });
+        return;
+      }
+
       const cacheKey = `${targetLang}::${trimmed}`;
       const cached = serverTranslationCache.get(cacheKey);
       if (cached) {
@@ -106,32 +170,14 @@ async function startServer() {
         return;
       }
 
-      const targetName =
-        targetLang === 'ar'
-          ? 'arabe moderne clair, fluide et naturel'
-          : 'français naturel, clair et courant';
-      const sourceName = sourceLang === 'ar' ? 'arabe' : 'français';
-
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        input: trimmed,
-        system_instruction: `Tu es un traducteur instantané bilingue pour l'application de voisinage "Bâtiment 54". Traduis fidèlement du ${sourceName} vers le ${targetName}. Préserve le ton, les noms propres, les numéros d'appartement (ex: Appt 04), les dates, les heures, les montants en euros et les retours à la ligne. Renvoie UNIQUEMENT le texte traduit, sans guillemets ni explication.`,
-        generation_config: {
-          thinking_level: 'minimal',
-        },
-        store: false,
-      });
-
-      const translatedText = interaction.output_text?.trim();
-      if (!translatedText) {
-        res.status(502).json({ error: 'Réponse vide du service de traduction.' });
-        return;
-      }
-
-      const result = { translatedText, sourceLang, targetLang };
+      const result = await translateSingleWithGemini(ai, trimmed, sourceLang, targetLang);
       setServerCache(cacheKey, result);
       res.json(result);
     } catch (error) {
+      if (error instanceof Error && error.message === 'EMPTY_TRANSLATION') {
+        res.status(502).json({ error: 'Réponse vide du service de traduction.' });
+        return;
+      }
       handleGeminiError(error, res);
     }
   });
@@ -155,8 +201,8 @@ async function startServer() {
       const pending: typeof limited = [];
 
       for (const entry of limited) {
-        if (!entry.text) {
-          results[entry.idx] = { translatedText: '', sourceLang: entry.sourceLang, targetLang: entry.targetLang };
+        if (!entry.text || entry.sourceLang === entry.targetLang) {
+          results[entry.idx] = { translatedText: entry.text, sourceLang: entry.sourceLang, targetLang: entry.targetLang };
           continue;
         }
         const hit = serverTranslationCache.get(entry.cacheKey);
@@ -180,51 +226,76 @@ async function startServer() {
         return;
       }
 
+      if (pending.length === 1) {
+        const single = pending[0];
+        const clean = await translateSingleWithGemini(ai, single.text, single.sourceLang, single.targetLang);
+        setServerCache(single.cacheKey, clean);
+        results[single.idx] = clean;
+        res.json({ results });
+        return;
+      }
+
       const payload = pending.map((p, i) => ({
         i,
         target: p.targetLang === 'ar' ? 'ar' : 'fr',
         text: p.text,
       }));
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        input: JSON.stringify(payload),
-        system_instruction:
-          'Tu es un traducteur bilingue instantané français/arabe pour une application de voisinage ("Bâtiment 54"). Pour chaque élément du tableau JSON reçu, traduis "text" vers la langue "target" ("ar" = arabe moderne clair et naturel, "fr" = français naturel et courant). Conserve les noms propres, numéros d’appartement, heures, dates, montants en euros et retours à la ligne. Renvoie strictement le tableau JSON avec les champs "i" et "translatedText".',
-        generation_config: {
-          thinking_level: 'minimal',
-        },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                i: { type: 'integer' },
-                translatedText: { type: 'string' },
+      try {
+        const interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          input: JSON.stringify(payload),
+          system_instruction: `Tu es un traducteur bilingue instantané français/arabe expert pour l'application de copropriété "Bâtiment 54". Pour chaque élément du tableau JSON reçu, traduis "text" vers la langue "target" ("ar" = arabe moderne standard clair et naturel, "fr" = français naturel, poli et courant). ${CONDO_GLOSSARY_NOTE} Conserve les emojis, noms propres, numéros d'appartement, heures, dates, montants en euros et retours à la ligne. Renvoie strictement le tableau JSON avec les champs "i" et "translatedText".`,
+          generation_config: {
+            thinking_level: 'minimal',
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  i: { type: 'integer' },
+                  translatedText: { type: 'string' },
+                },
+                required: ['i', 'translatedText'],
               },
-              required: ['i', 'translatedText'],
             },
           },
-        },
-        store: false,
-      });
+          store: false,
+        });
 
-      const rawJson = interaction.output_text?.trim() || '[]';
-      const parsed = JSON.parse(rawJson) as Array<{ i: number; translatedText: string }>;
+        const parsed = extractJsonArray(interaction.output_text ?? '[]');
 
-      for (const row of parsed) {
-        const targetEntry = pending[row.i];
-        if (!targetEntry || typeof row.translatedText !== 'string') continue;
-        const clean = {
-          translatedText: row.translatedText.trim(),
-          sourceLang: targetEntry.sourceLang,
-          targetLang: targetEntry.targetLang,
-        };
-        setServerCache(targetEntry.cacheKey, clean);
-        results[targetEntry.idx] = clean;
+        for (const row of parsed) {
+          const targetEntry = pending[row.i];
+          if (!targetEntry || typeof row.translatedText !== 'string') continue;
+          const cleanedText = cleanTranslatedText(row.translatedText);
+          if (!cleanedText) continue;
+          const clean = {
+            translatedText: cleanedText,
+            sourceLang: targetEntry.sourceLang,
+            targetLang: targetEntry.targetLang,
+          };
+          setServerCache(targetEntry.cacheKey, clean);
+          results[targetEntry.idx] = clean;
+        }
+      } catch (batchErr) {
+        console.warn('Batch translation parse/call failed, falling back to single calls:', batchErr);
+      }
+
+      // Retry any missing items individually so a partial batch never fails silently
+      const missing = pending.filter((entry) => !results[entry.idx]);
+      if (missing.length > 0) {
+        await Promise.allSettled(
+          missing.map(async (entry) => {
+            const clean = await translateSingleWithGemini(ai, entry.text, entry.sourceLang, entry.targetLang);
+            setServerCache(entry.cacheKey, clean);
+            results[entry.idx] = clean;
+          })
+        );
       }
 
       res.json({ results });
