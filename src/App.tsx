@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Info } from 'lucide-react';
+import { CheckCircle2, Info, MessageCircle } from 'lucide-react';
+import { useI18n } from './i18n/I18nContext';
 import {
   ActiveCallState,
   AppDatabase,
@@ -88,9 +89,18 @@ export default function App() {
   const [sessionUserId, setSessionUserId] = useState<string | null>(() => loadSessionUserId());
   const [activeView, setActiveView] = useState<AppView>('feed');
   const [adminTab, setAdminTab] = useState<'finance' | 'works' | 'tenants'>('finance');
+  const { lang } = useI18n();
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>('conv_general');
   const [openCreateGroupSignal, setOpenCreateGroupSignal] = useState(0);
   const [chatHeads, setChatHeads] = useState<ChatHeadState[]>([]);
+  const [bubblePermission, setBubblePermission] = useState<'ask' | 'granted' | 'denied'>(() => {
+    try {
+      const saved = window.localStorage.getItem('batiment54_bubble_perm_v1');
+      return saved === 'granted' || saved === 'denied' ? saved : 'ask';
+    } catch {
+      return 'ask';
+    }
+  });
   const [activeCall, setActiveCall] = useState<ActiveCallState | null>(null);
   const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'ok' } | null>(null);
 
@@ -182,8 +192,62 @@ export default function App() {
     setSessionUserId(found.id);
     saveSessionUserId(found.id);
     setActiveView('feed');
-    setChatHeads([{ conversationId: 'conv_general', minimized: true }]);
+    if (bubblePermission === 'granted') {
+      setChatHeads([{ conversationId: 'conv_general', minimized: true }]);
+    }
     return { ok: true };
+  };
+
+  // Ensure initial general bubble is shown automatically when returning with granted permission
+  useEffect(() => {
+    if (currentUser && bubblePermission === 'granted' && chatHeads.length === 0) {
+      setChatHeads([{ conversationId: 'conv_general', minimized: true }]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, bubblePermission]);
+
+  const handleGrantBubblePermission = async () => {
+    setBubblePermission('granted');
+    try {
+      window.localStorage.setItem('batiment54_bubble_perm_v1', 'granted');
+    } catch {
+      // ignore
+    }
+    setChatHeads((prev) =>
+      prev.length > 0 ? prev : [{ conversationId: 'conv_general', minimized: true }]
+    );
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // ignore denied/unsupported
+      }
+    }
+    showToast(
+      lang === 'ar'
+        ? 'تم تفعيل الفقاعة العائمة. اضغط مطولاً عليها لإغلاقها.'
+        : 'Bulle flottante activée. Appuyez longtemps dessus pour la fermer.',
+      'ok'
+    );
+  };
+
+  const handleDenyBubblePermission = () => {
+    setBubblePermission('denied');
+    try {
+      window.localStorage.setItem('batiment54_bubble_perm_v1', 'denied');
+    } catch {
+      // ignore
+    }
+    setChatHeads([]);
+  };
+
+  const handleToggleBubbles = () => {
+    if (bubblePermission === 'granted') {
+      handleDenyBubblePermission();
+      showToast(lang === 'ar' ? 'تم إخفاء الفقاعة العائمة.' : 'Bulle flottante désactivée.', 'info');
+    } else {
+      void handleGrantBubblePermission();
+    }
   };
 
   const handleLogout = () => {
@@ -761,6 +825,8 @@ export default function App() {
           setActiveView('messages');
           setOpenCreateGroupSignal((prev) => prev + 1);
         }}
+        bubblesEnabled={bubblePermission === 'granted'}
+        onToggleBubbles={handleToggleBubbles}
       >
         {activeView === 'feed' && (
           <FeedView
@@ -873,7 +939,7 @@ export default function App() {
       </AppShell>
 
       {/* Messenger Floating Chat Heads (visible outside full MessagingView) */}
-      {activeView !== 'messages' && (
+      {activeView !== 'messages' && bubblePermission !== 'denied' && (
         <ChatHeadsDock
           currentUser={currentUser}
           users={db.users}
@@ -888,9 +954,15 @@ export default function App() {
               )
             );
           }}
-          onCloseHead={(id) =>
-            setChatHeads((prev) => prev.filter((h) => h.conversationId !== id))
-          }
+          onCloseHead={(id) => {
+            setChatHeads((prev) => prev.filter((h) => h.conversationId !== id));
+            showToast(
+              lang === 'ar'
+                ? 'تم إغلاق الفقاعة العائمة.'
+                : 'Bulle flottante fermée (réactivable depuis le menu).',
+              'info'
+            );
+          }}
           onSendMessage={handleSendMessage}
           onStartCall={(id, mode) => startCallForConversation(id, mode, false)}
           onOpenInbox={(id) => {
@@ -933,6 +1005,49 @@ export default function App() {
             setActiveCall((prev) => (prev ? { ...prev, activeSpeakerId: userId } : null))
           }
         />
+      )}
+
+      {/* Floating Bubble Permission Prompt on First Startup */}
+      {bubblePermission === 'ask' && (
+        <div
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-[#241D19]/45 p-4 backdrop-blur-[1px] sm:items-center"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F7EBE9] text-[#A63D32]">
+                <MessageCircle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-display text-base font-semibold text-[#2C2420]">
+                  {lang === 'ar' ? 'تفعيل فقاعة المحادثة العائمة؟' : 'Activer la bulle flottante ?'}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#5C514B]">
+                  {lang === 'ar'
+                    ? 'تظهر فقاعة سريعة للوصول إلى محادثات الجيران فوق الشاشة. يمكنك إغلاقها في أي وقت بالضغط المطوّل عليها.'
+                    : 'Affiche une bulle rapide pour répondre à vos voisins sans quitter votre page. Appuyez longtemps sur la bulle pour la fermer.'}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleDenyBubblePermission}
+                className="h-9 rounded-lg px-3.5 text-xs font-medium text-[#5C514B] hover:bg-[#F3F2EF]"
+              >
+                {lang === 'ar' ? 'لاحقاً' : 'Plus tard'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleGrantBubblePermission()}
+                className="h-9 rounded-lg bg-[#A63D32] px-4 text-xs font-semibold text-white hover:bg-[#8C3127]"
+              >
+                {lang === 'ar' ? 'السماح وتفعيل' : 'Autoriser'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Toast Feedback */}

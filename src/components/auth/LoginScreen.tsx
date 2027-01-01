@@ -50,9 +50,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
 
         <div className="relative z-10 flex items-center justify-between p-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#A63D32] font-display text-lg font-bold text-[#FBF7F2]">
-              54
-            </div>
+            <img
+              src="/brand-logo.png"
+              alt={t.brand}
+              className="h-11 w-11 shrink-0 rounded-xl object-cover shadow-md"
+            />
             <span className="font-display text-xl font-semibold tracking-tight text-[#FBF7F2]">
               {t.brand}
             </span>
@@ -97,9 +99,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                 <LanguageToggle compact />
               </div>
               <div className="absolute bottom-3 start-4 flex items-center gap-2.5 text-[#FBF7F2]">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#A63D32] font-display text-sm font-bold">
-                  54
-                </span>
+                <img
+                  src="/brand-logo.png"
+                  alt={t.brand}
+                  className="h-9 w-9 shrink-0 rounded-lg object-cover shadow-md"
+                />
                 <div>
                   <div className="font-display text-base font-semibold leading-tight">{t.brand}</div>
                   <div className="text-xs text-[#E7DFD7]">{t.tagline}</div>

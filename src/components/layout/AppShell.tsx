@@ -38,6 +38,8 @@ interface AppShellProps {
   conversations: Conversation[];
   onOpenGroupConversation: (conversationId: string) => void;
   onCreateNewGroupShortcut: () => void;
+  bubblesEnabled?: boolean;
+  onToggleBubbles?: () => void;
   children: React.ReactNode;
 }
 
@@ -57,6 +59,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   conversations,
   onOpenGroupConversation,
   onCreateNewGroupShortcut,
+  bubblesEnabled = true,
+  onToggleBubbles,
   children,
 }) => {
   const { t, lang } = useI18n();
@@ -144,9 +148,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={() => onChangeView('feed')}
               className="flex shrink-0 items-center gap-2.5 whitespace-nowrap focus-visible:outline-none"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#A63D32] font-display text-sm font-bold text-[#FBF7F2]">
-                54
-              </span>
+              <img
+                src="/brand-logo.png"
+                alt={t.brand}
+                className="h-9 w-9 shrink-0 rounded-lg object-cover shadow-xs"
+              />
               <span className="font-display text-lg font-semibold tracking-tight text-[#2C2420]">
                 {t.brand}
               </span>
@@ -306,9 +312,11 @@ export const AppShell: React.FC<AppShellProps> = ({
             {/* Drawer Header */}
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#EFECE6] px-4">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#A63D32] font-display text-xs font-bold text-[#FBF7F2]">
-                  54
-                </span>
+                <img
+                  src="/brand-logo.png"
+                  alt={t.brand}
+                  className="h-8 w-8 shrink-0 rounded-lg object-cover"
+                />
                 <span className="font-display text-base font-semibold text-[#2C2420]">
                   {t.brand}
                 </span>
@@ -457,6 +465,25 @@ export const AppShell: React.FC<AppShellProps> = ({
 
             {/* Drawer Footer */}
             <div className="shrink-0 space-y-2 border-t border-[#EFECE6] bg-[#FDFCFA] p-4">
+              {onToggleBubbles && (
+                <button
+                  type="button"
+                  onClick={() => onToggleBubbles()}
+                  className="flex h-9 w-full items-center justify-between rounded-xl border border-[#E5E2DC] bg-white px-3 text-xs font-medium text-[#2C2420] hover:bg-[#F3F2EF]"
+                >
+                  <span className="flex items-center gap-2">
+                    <MessageCircle className="h-4 w-4 text-[#A63D32]" />
+                    <span>{lang === 'ar' ? 'الفقاعة العائمة' : 'Bulle flottante'}</span>
+                  </span>
+                  <span
+                    className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${
+                      bubblesEnabled ? 'bg-[#A63D32] justify-end' : 'bg-[#D5CFC6] justify-start'
+                    }`}
+                  >
+                    <span className="h-4 w-4 rounded-full bg-white shadow-xs" />
+                  </span>
+                </button>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#5C514B]">
                   {lang === 'ar' ? 'اللغة' : 'Langue'}

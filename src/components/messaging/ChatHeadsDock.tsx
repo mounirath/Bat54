@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Minus, Phone, Users, Video, X } from 'lucide-react';
 import { ChatHeadState, ChatMessage, Conversation, MessageKind, UserAccount } from '../../types';
 import { Avatar } from '../ui/Common';
+import { useI18n } from '../../i18n/I18nContext';
 import {
   AutoPurgeBanner,
   getConversationDisplay,
@@ -37,7 +38,33 @@ export const ChatHeadsDock: React.FC<ChatHeadsDockProps> = ({
   onStartCall,
   onOpenInbox,
 }) => {
+  const { lang } = useI18n();
   const usersById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
+  const [pressingId, setPressingId] = useState<string | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    setPressingId(null);
+  };
+
+  const startLongPress = (conversationId: string) => {
+    cancelLongPress();
+    longPressTriggeredRef.current = false;
+    setPressingId(conversationId);
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      setPressingId(null);
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(35);
+      }
+      onCloseHead(conversationId);
+    }, 600);
+  };
 
   if (chatHeads.length === 0) return null;
 
@@ -153,21 +180,34 @@ export const ChatHeadsDock: React.FC<ChatHeadsDockProps> = ({
           const unread = conv.unreadBy[currentUser.id] ?? 0;
 
           return (
-            <div key={conv.id} className="group relative">
+            <div key={conv.id} className="group relative flex flex-col items-end">
               <button
                 type="button"
+                onPointerDown={() => startLongPress(conv.id)}
+                onPointerUp={cancelLongPress}
+                onPointerLeave={cancelLongPress}
+                onPointerCancel={cancelLongPress}
+                onContextMenu={(e) => e.preventDefault()}
                 onClick={() => {
+                  if (longPressTriggeredRef.current) {
+                    longPressTriggeredRef.current = false;
+                    return;
+                  }
                   if (window.innerWidth < 768) {
                     onOpenInbox(conv.id);
                   } else {
                     onToggleMinimize(conv.id);
                   }
                 }}
-                className={`relative flex h-12 w-12 items-center justify-center rounded-full shadow-lg ring-2 transition-transform hover:scale-105 ${
-                  head.minimized ? 'ring-white' : 'ring-[#A63D32]'
+                className={`relative flex h-12 w-12 select-none touch-none items-center justify-center rounded-full shadow-lg transition-transform duration-150 ${
+                  pressingId === conv.id
+                    ? 'scale-90 ring-4 ring-[#A63D32]'
+                    : head.minimized
+                      ? 'ring-2 ring-white hover:scale-105'
+                      : 'ring-2 ring-[#A63D32] hover:scale-105'
                 }`}
-                title={`${meta.title} — ${meta.subtitle}`}
-                aria-label={`Ouvrir la discussion ${meta.title}`}
+                title={`${meta.title} — ${lang === 'ar' ? 'اضغط مطولاً للإغلاق' : 'Appui long pour fermer'}`}
+                aria-label={`${meta.title} — ${lang === 'ar' ? 'اضغط مطولاً للإغلاق' : 'Appui long pour fermer'}`}
               >
                 {conv.type === 'direct' ? (
                   <Avatar user={meta.peer} size="lg" showPresence />
@@ -198,6 +238,9 @@ export const ChatHeadsDock: React.FC<ChatHeadsDockProps> = ({
             </div>
           );
         })}
+        <span className="rounded-full bg-[#2C2420]/75 px-2 py-0.5 text-[9px] font-medium text-[#FBF7F2] backdrop-blur-xs">
+          {lang === 'ar' ? 'اضغط مطولاً للإغلاق' : 'Appui long : fermer'}
+        </span>
       </div>
     </div>
   );

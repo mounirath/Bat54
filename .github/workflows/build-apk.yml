@@ -80,7 +80,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${COMPILE_SDK}.0.0"
 
-      - name: Ensure Android permissions for calls & voice messages
+      - name: Ensure Android permissions & custom app icon
         run: |
           node <<'EOF'
           const fs = require('fs');
@@ -91,6 +91,8 @@ jobs:
             'android.permission.CAMERA',
             'android.permission.RECORD_AUDIO',
             'android.permission.MODIFY_AUDIO_SETTINGS',
+            'android.permission.SYSTEM_ALERT_WINDOW',
+            'android.permission.POST_NOTIFICATIONS',
           ];
           for (const p of perms) {
             if (!xml.includes(p)) {
@@ -99,6 +101,14 @@ jobs:
           }
           fs.writeFileSync(file, xml, 'utf8');
           EOF
+
+          for dir in android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi; do
+            if [ -d "$dir" ]; then
+              cp public/pwa-512x512.png "$dir/ic_launcher.png"
+              cp public/pwa-512x512.png "$dir/ic_launcher_round.png"
+              cp public/pwa-maskable-512x512.png "$dir/ic_launcher_foreground.png"
+            fi
+          done
 
       - name: Sync web assets into Android project
         run: npx cap copy android
