@@ -1,0 +1,6 @@
+{
+  "name": "Bâtiment 54",
+  "description": "Application de gestion de copropriété et réseau social de voisinage pour les 40 locataires du Bâtiment 54.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
