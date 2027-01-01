@@ -33,7 +33,6 @@ interface I18nStrings {
   password: string;
   signIn: string;
   noSignupNote: string;
-  demoAccounts: string;
   whatsNew: string;
   photo: string;
   video: string;
@@ -88,7 +87,7 @@ interface I18nStrings {
 
 const FR_STRINGS: I18nStrings = {
   brand: 'Bâtiment 54',
-  tagline: '40 appartements sur 9 étages',
+  tagline: '40 appartements · RDC + 9 étages (4 par étage)',
   navFeed: 'Accueil',
   navWorks: 'Travaux',
   navDues: 'Cotisations',
@@ -115,7 +114,6 @@ const FR_STRINGS: I18nStrings = {
   password: 'Mot de passe',
   signIn: 'Se connecter',
   noSignupNote: 'Aucune inscription libre. En cas d’oubli, contactez le syndic pour réinitialiser votre accès.',
-  demoAccounts: 'Afficher les comptes de démonstration',
   whatsNew: 'Quoi de neuf',
   photo: 'Photo',
   video: 'Vidéo',
@@ -171,7 +169,7 @@ const FR_STRINGS: I18nStrings = {
 
 const AR_STRINGS: I18nStrings = {
   brand: 'عمارة 54',
-  tagline: '40 شقة على 9 طوابق',
+  tagline: '40 شقة · أرضي + 9 طوابق (4 في كل طابق)',
   navFeed: 'الرئيسية',
   navWorks: 'الأشغال',
   navDues: 'المستحقات',
@@ -198,7 +196,6 @@ const AR_STRINGS: I18nStrings = {
   password: 'كلمة المرور',
   signIn: 'دخول',
   noSignupNote: 'لا يوجد تسجيل مفتوح. عند نسيان كلمة المرور يرجى التواصل مع إدارة العمارة.',
-  demoAccounts: 'عرض حسابات التجربة',
   whatsNew: 'ما الجديد',
   photo: 'صورة',
   video: 'فيديو',

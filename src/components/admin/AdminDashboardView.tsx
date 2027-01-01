@@ -743,7 +743,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         </div>
                       </td>
                       <td className="px-4 py-2.5 text-[#5C514B] tabular-nums">{t.phone}</td>
-                      <td className="px-4 py-2.5 text-[#5C514B]">{t.floor}e étage</td>
+                      <td className="px-4 py-2.5 text-[#5C514B]">
+                        {t.floor === 0 ? 'RDC' : t.floor === 1 ? '1er étage' : `${t.floor}e étage`}
+                      </td>
                       <td className="px-4 py-2.5 font-mono text-[#847871]">{t.password}</td>
                       <td className="px-4 py-2.5 text-right">
                         <button

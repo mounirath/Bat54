@@ -1,23 +1,20 @@
 import React, { useState } from 'react';
-import { Building2, ChevronDown, ChevronUp, Eye, EyeOff, Lock, User } from 'lucide-react';
-import { UserAccount } from '../../types';
+import { Building2, Eye, EyeOff, Lock, User } from 'lucide-react';
 import { ASSETS } from '../../data/seed';
 import { PWAInstallButton } from '../ui/PWAComponents';
 import { LanguageToggle } from '../ui/Common';
 import { useI18n } from '../../i18n/I18nContext';
 
 interface LoginScreenProps {
-  users: UserAccount[];
   onLogin: (userId: string, password: string) => { ok: boolean; error?: string };
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const { t, lang } = useI18n();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [showDemo, setShowDemo] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,14 +27,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
       );
     }
   };
-
-  const quickFill = (id: string, pwd: string) => {
-    setIdentifier(id);
-    setPassword(pwd);
-    setError('');
-  };
-
-  const tenantSamples = users.filter((u) => u.role === 'tenant').slice(0, 4);
 
   return (
     <div className="min-h-screen bg-[#F3F2EF] lg:grid lg:grid-cols-12">
@@ -74,7 +63,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
             {t.loginHeroDesc}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#E7DFD7]/90 tabular-nums">
-            <span>{lang === 'ar' ? '40 شقة' : '40 appartements'}</span>
+            <span>{lang === 'ar' ? '40 شقة (4 في كل طابق)' : '40 appartements (4 par étage)'}</span>
             <span aria-hidden="true">·</span>
             <span>{lang === 'ar' ? 'ترجمة FR ⇄ AR' : 'Traduction FR ⇄ AR'}</span>
             <span aria-hidden="true">·</span>
@@ -205,57 +194,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
                 <span>{t.noSignupNote}</span>
               </p>
             </div>
-          </div>
-
-          {/* Discreet demo accounts helper */}
-          <div className="mt-4 rounded-xl border border-[#E5E2DC] bg-[#FBF7F2]">
-            <button
-              type="button"
-              onClick={() => setShowDemo((prev) => !prev)}
-              className="flex w-full items-center justify-between px-4 py-3 text-start text-xs font-medium text-[#5C514B] hover:text-[#2C2420]"
-            >
-              <span>{t.demoAccounts}</span>
-              {showDemo ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </button>
-            {showDemo && (
-              <div className="border-t border-[#EAE1D5] px-4 pb-4 pt-3 text-xs text-[#5C514B]">
-                <div className="space-y-1.5">
-                  <button
-                    type="button"
-                    onClick={() => quickFill('admin54', 'Bâtiment54')}
-                    className="flex w-full items-center justify-between rounded-lg border border-[#EAE1D5] bg-white px-3 py-2 text-start transition-colors hover:border-[#A63D32]/40"
-                  >
-                    <span>
-                      <strong className="text-[#2C2420]">
-                        {lang === 'ar' ? 'إدارة العمارة' : 'Syndic (Admin)'}
-                      </strong>{' '}
-                      · admin54
-                    </span>
-                    <span dir="ltr" className="font-mono text-[#847871]">Bâtiment54</span>
-                  </button>
-                  {tenantSamples.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => quickFill(u.id, u.password)}
-                      className="flex w-full items-center justify-between rounded-lg border border-[#EAE1D5] bg-white px-3 py-2 text-start transition-colors hover:border-[#A63D32]/40"
-                    >
-                      <span className="truncate pe-2">
-                        <strong className="text-[#2C2420]">{u.fullName}</strong> · {u.id}
-                      </span>
-                      <span dir="ltr" className="shrink-0 font-mono text-[#847871]">{u.password}</span>
-                    </button>
-                  ))}
-                  <p className="pt-1 text-[11px] text-[#847871]">
-                    {lang === 'ar' ? (
-                      <>الحسابات <span className="font-mono">appt01</span> إلى <span className="font-mono">appt40</span> كلمة مرورها الأولية <span className="font-mono">voisin54</span>.</>
-                    ) : (
-                      <>Les 40 comptes <span className="font-mono">appt01</span> à <span className="font-mono">appt40</span> partagent le mot de passe initial <span className="font-mono">voisin54</span>.</>
-                    )}
-                  </p>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

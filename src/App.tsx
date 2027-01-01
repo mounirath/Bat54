@@ -714,7 +714,7 @@ export default function App() {
   if (!currentUser) {
     return (
       <>
-        <LoginScreen users={db.users} onLogin={handleLogin} />
+        <LoginScreen onLogin={handleLogin} />
         <OfflineIndicator />
       </>
     );

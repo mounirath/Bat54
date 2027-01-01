@@ -62,12 +62,18 @@ class LocalStorageAdapter implements DataAdapter {
             ),
           }));
           const tenantsOnly = parsed.users.filter((u) => u.role === 'tenant');
-          const maxFloor = tenantsOnly.reduce((m, u) => Math.max(m, u.floor), 0);
-          if (maxFloor <= 5) {
+          const countByFloor = new Map<number, number>();
+          tenantsOnly.forEach((u) => {
+            countByFloor.set(u.floor, (countByFloor.get(u.floor) ?? 0) + 1);
+          });
+          const hasExactFourPerFloor =
+            tenantsOnly.length === 40 &&
+            Array.from({ length: 10 }, (_, f) => countByFloor.get(f) ?? 0).every((c) => c === 4);
+          if (!hasExactFourPerFloor) {
             let tIndex = 0;
             parsed.users = parsed.users.map((u) => {
               if (u.role !== 'tenant') return u;
-              const floor = Math.min(9, Math.floor((tIndex * 9) / 40) + 1);
+              const floor = Math.floor(tIndex / 4);
               tIndex += 1;
               return { ...u, floor };
             });

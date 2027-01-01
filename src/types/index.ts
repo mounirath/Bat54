@@ -6,7 +6,7 @@ export interface UserAccount {
   role: UserRole;
   fullName: string;
   apartment: string; // e.g., 'Syndic' | 'Appt 01'
-  floor: number; // 0 = RDC / Syndic, 1..9
+  floor: number; // 0 = RDC / Syndic, 1..9 (4 appts par niveau)
   phone: string;
   email: string;
   avatarColor: string;

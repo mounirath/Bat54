@@ -19,20 +19,27 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
 }) => {
   const { t } = useI18n();
   const [search, setSearch] = useState('');
-  const [floorFilter, setFloorFilter] = useState<number | 'all'>('all');
+  const [floorFilter, setFloorFilter] = useState<number | 'all' | 'admin'>('all');
   const [onlyOnline, setOnlyOnline] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users
-      .filter((u) => (floorFilter === 'all' ? true : u.floor === floorFilter))
+      .filter((u) => {
+        if (floorFilter === 'all') return true;
+        if (floorFilter === 'admin') return u.role === 'admin';
+        return u.role === 'tenant' && u.floor === floorFilter;
+      })
       .filter((u) => (onlyOnline ? u.isOnline : true))
       .filter((u) =>
         q
           ? `${u.fullName} ${u.apartment} ${u.id} ${u.phone}`.toLowerCase().includes(q)
           : true
       )
-      .sort((a, b) => a.floor - b.floor || a.id.localeCompare(b.id));
+      .sort((a, b) => {
+        if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+        return a.floor - b.floor || a.id.localeCompare(b.id);
+      });
   }, [users, search, floorFilter, onlyOnline]);
 
   const onlineTotal = users.filter((u) => u.role === 'tenant' && u.isOnline).length;
@@ -46,7 +53,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               {t.directoryTitle}
             </h1>
             <p className="mt-1 text-sm text-[#5C514B] tabular-nums">
-              40 appartements + syndic · {onlineTotal} voisins actuellement en ligne.
+              40 appartements (4 par étage : RDC à 9e) + syndic · {onlineTotal} voisins actuellement en ligne.
             </p>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#5C514B]">
@@ -72,7 +79,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
             />
           </div>
           <div className="slim-scroll flex items-center gap-1 overflow-x-auto">
-            {(['all', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as Array<'all' | number>).map((fl) => (
+            {(['all', 'admin', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as Array<'all' | 'admin' | number>).map((fl) => (
               <button
                 key={String(fl)}
                 type="button"
@@ -83,7 +90,15 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                     : 'bg-[#F3F2EF] text-[#5C514B] hover:text-[#2C2420]'
                 }`}
               >
-                {fl === 'all' ? 'Tous' : fl === 0 ? 'Syndic' : `${fl}e`}
+                {fl === 'all'
+                  ? 'Tous'
+                  : fl === 'admin'
+                    ? 'Syndic'
+                    : fl === 0
+                      ? 'RDC'
+                      : fl === 1
+                        ? '1er'
+                        : `${fl}e`}
               </button>
             ))}
           </div>
@@ -106,7 +121,13 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                   </div>
                   <div className="text-xs text-[#847871]">
                     {neighbor.apartment}
-                    {neighbor.floor > 0 ? ` · ${neighbor.floor}e étage` : ''}
+                    {neighbor.role === 'tenant'
+                      ? neighbor.floor === 0
+                        ? ' · RDC'
+                        : neighbor.floor === 1
+                          ? ' · 1er étage'
+                          : ` · ${neighbor.floor}e étage`
+                      : ''}
                   </div>
                   <div className="mt-1 text-xs text-[#5C514B] tabular-nums">
                     {neighbor.phone}

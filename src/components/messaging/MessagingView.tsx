@@ -536,13 +536,21 @@ export const MessagingView: React.FC<MessagingViewProps> = ({
                   >
                     {lang === 'ar' ? 'المتصلون الآن' : 'En ligne'}
                   </button>
-                  {currentUser.floor > 0 && (
+                  {currentUser.role === 'tenant' && (
                     <button
                       type="button"
                       onClick={() => applyPreset('floor')}
                       className="rounded-md bg-[#F3F2EF] px-2.5 py-1 text-[11px] font-medium text-[#5C514B] hover:bg-[#EAE6DE] hover:text-[#2C2420]"
                     >
-                      {lang === 'ar' ? `طابقي (${currentUser.floor})` : `Mon étage (${currentUser.floor}e)`}
+                      {lang === 'ar'
+                        ? currentUser.floor === 0
+                          ? 'الطابق الأرضي'
+                          : `طابقي (${currentUser.floor})`
+                        : currentUser.floor === 0
+                          ? 'Mon étage (RDC)'
+                          : currentUser.floor === 1
+                            ? 'Mon étage (1er)'
+                            : `Mon étage (${currentUser.floor}e)`}
                     </button>
                   )}
                   <button
