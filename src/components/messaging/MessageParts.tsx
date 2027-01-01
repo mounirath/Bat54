@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Clock,
   Image as ImageIcon,
+  Languages,
+  Loader2,
   Mic,
   Pause,
   Play,
@@ -15,6 +17,7 @@ import { Avatar, MediaFrame } from '../ui/Common';
 import { InlineTranslator } from '../ui/InlineTranslator';
 import { isIdbMediaUrl, resolveMediaUrl, saveMediaFile } from '../../data/mediaStorage';
 import { useI18n } from '../../i18n/I18nContext';
+import { getSuggestedTargetLang, translateText } from '../../services/translate';
 import { daysUntilPurge, formatDuration, formatTimeFr } from '../../utils/format';
 
 export function getConversationDisplay(
@@ -321,10 +324,33 @@ interface MessageComposerProps {
 }
 
 export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, compact = false }) => {
+  const { lang } = useI18n();
   const [text, setText] = useState('');
+  const [translatingDraft, setTranslatingDraft] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [micNote, setMicNote] = useState('');
+
+  const handleTranslateDraft = async () => {
+    if (!text.trim() || translatingDraft) return;
+    setTranslatingDraft(true);
+    setMicNote('');
+    try {
+      const target = getSuggestedTargetLang(text);
+      const res = await translateText(text, target, { immediate: true });
+      setText(res.translatedText);
+    } catch (err) {
+      setMicNote(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+            ? 'تعذّرت الترجمة الآن.'
+            : 'Traduction indisponible pour le moment.'
+      );
+    } finally {
+      setTranslatingDraft(false);
+    }
+  };
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -527,9 +553,33 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, compac
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={compact ? 'Message…' : 'Écrire un message…'}
+            placeholder={
+              compact
+                ? lang === 'ar'
+                  ? 'رسالة…'
+                  : 'Message…'
+                : lang === 'ar'
+                  ? 'اكتب رسالة (ترجمة فورية FR ⇄ AR)…'
+                  : 'Écrire un message (trad. instantanée FR ⇄ AR)…'
+            }
             className="h-9 min-w-0 flex-1 rounded-full bg-[#F3F2EF] px-3.5 text-sm text-[#2C2420] placeholder:text-[#847871] focus:outline-none focus:ring-2 focus:ring-[#A63D32]/20"
           />
+          {text.trim().length > 0 && (
+            <button
+              type="button"
+              disabled={translatingDraft}
+              onClick={() => void handleTranslateDraft()}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FBF7F2] text-[#A63D32] transition-colors hover:bg-[#F7EBE9] disabled:opacity-50"
+              title={lang === 'ar' ? 'ترجمة الرسالة قبل الإرسال' : 'Traduire le message avant envoi (FR ⇄ AR)'}
+              aria-label="Traduire le brouillon"
+            >
+              {translatingDraft ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Languages className="h-4 w-4" />
+              )}
+            </button>
+          )}
           <button
             type="submit"
             disabled={!text.trim()}

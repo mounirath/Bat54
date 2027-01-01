@@ -72,6 +72,38 @@ class LocalStorageAdapter implements DataAdapter {
               return { ...u, floor };
             });
           }
+          if (!parsed.conversations.some((c) => c.id === 'conv_entraide')) {
+            const now = Date.now();
+            parsed.conversations.push({
+              id: 'conv_entraide',
+              type: 'group',
+              name: 'Entraide & Covoiturage',
+              description: 'Services entre voisins, prêts d’outils et trajets partagés.',
+              participantIds: ['admin54', 'appt01', 'appt02', 'appt04', 'appt07', 'appt10', 'appt14', 'appt18'],
+              createdBy: 'appt02',
+              createdAt: now - 18 * 24 * 60 * 60 * 1000,
+              lastMessageAt: now - 70 * 60000,
+              unreadBy: { appt01: 1, admin54: 1 },
+            });
+            parsed.messages.push(
+              {
+                id: 'msg_e1',
+                conversationId: 'conv_entraide',
+                senderId: 'appt02',
+                kind: 'text',
+                text: 'Bonjour à tous ! J’ai une perceuse sans fil disponible si quelqu’un a un petit bricolage ce week-end.',
+                timestamp: now - 5 * 60 * 60 * 1000,
+              },
+              {
+                id: 'msg_e2_ar',
+                conversationId: 'conv_entraide',
+                senderId: 'appt04',
+                kind: 'text',
+                text: 'بارك الله فيك توماس! إذا احتاج أحد إلى توصيلة نحو وسط المدينة غداً الساعة 8 صباحاً هناك مكانان شاغران.',
+                timestamp: now - 70 * 60000,
+              }
+            );
+          }
           return parsed;
         }
       }

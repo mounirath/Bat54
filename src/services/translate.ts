@@ -1,14 +1,26 @@
 import { AppLang } from '../i18n/I18nContext';
 
-const CACHE_KEY = 'batiment54_translations_v1';
+const CACHE_KEY = 'batiment54_translations_v2';
 
-interface TranslationResult {
+export interface TranslationResult {
   translatedText: string;
   sourceLang: AppLang;
   targetLang: AppLang;
 }
 
 const memoryCache = new Map<string, TranslationResult>();
+const inflightRequests = new Map<string, Promise<TranslationResult>>();
+
+interface QueueItem {
+  text: string;
+  targetLang: AppLang;
+  cacheKey: string;
+  resolve: (value: TranslationResult) => void;
+  reject: (reason?: unknown) => void;
+}
+
+let batchQueue: QueueItem[] = [];
+let batchTimer: number | null = null;
 
 function loadCacheFromStorage() {
   try {
@@ -23,7 +35,7 @@ function loadCacheFromStorage() {
 
 function saveCacheToStorage() {
   try {
-    const entries = Array.from(memoryCache.entries()).slice(-150);
+    const entries = Array.from(memoryCache.entries()).slice(-400);
     window.localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
   } catch {
     // ignore quota errors
@@ -37,7 +49,7 @@ if (typeof window !== 'undefined') {
 export function detectTextLanguage(text: string): AppLang {
   const arabicChars = (text.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/g) ?? []).length;
   const latinChars = (text.match(/[A-Za-zÀ-ÖØ-öø-ÿ]/g) ?? []).length;
-  if (arabicChars > 0 && arabicChars >= latinChars * 0.4) {
+  if (arabicChars > 0 && arabicChars >= latinChars * 0.35) {
     return 'ar';
   }
   return 'fr';
@@ -51,9 +63,87 @@ function makeCacheKey(text: string, targetLang: AppLang): string {
   return `${targetLang}::${text.trim()}`;
 }
 
-export async function translateText(
+export function getCachedTranslation(text: string, targetLang: AppLang): TranslationResult | null {
+  return memoryCache.get(makeCacheKey(text, targetLang)) ?? null;
+}
+
+async function flushBatchQueue() {
+  const current = batchQueue;
+  batchQueue = [];
+  batchTimer = null;
+
+  if (current.length === 0) return;
+
+  // Single item uses direct low-latency endpoint
+  if (current.length === 1) {
+    const item = current[0];
+    try {
+      const response = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: item.text, targetLang: item.targetLang }),
+      });
+      const data = (await response.json().catch(() => ({}))) as Partial<TranslationResult> & { error?: string };
+      if (!response.ok || !data.translatedText) {
+        throw new Error(data.error ?? 'Échec de la traduction automatique.');
+      }
+      const result: TranslationResult = {
+        translatedText: data.translatedText,
+        sourceLang: data.sourceLang ?? detectTextLanguage(item.text),
+        targetLang: data.targetLang ?? item.targetLang,
+      };
+      memoryCache.set(item.cacheKey, result);
+      saveCacheToStorage();
+      item.resolve(result);
+    } catch (err) {
+      item.reject(err);
+    } finally {
+      inflightRequests.delete(item.cacheKey);
+    }
+    return;
+  }
+
+  // Multiple items are translated together in one fast batch request
+  try {
+    const response = await fetch('/api/translate-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: current.map((c) => ({ text: c.text, targetLang: c.targetLang })),
+      }),
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      results?: Array<TranslationResult | null>;
+      error?: string;
+    };
+
+    if (!response.ok || !Array.isArray(data.results)) {
+      throw new Error(data.error ?? 'Échec de la traduction groupée.');
+    }
+
+    current.forEach((item, idx) => {
+      const res = data.results?.[idx];
+      if (res && res.translatedText) {
+        memoryCache.set(item.cacheKey, res);
+        item.resolve(res);
+      } else {
+        item.reject(new Error('Traduction indisponible pour ce message.'));
+      }
+      inflightRequests.delete(item.cacheKey);
+    });
+    saveCacheToStorage();
+  } catch (err) {
+    current.forEach((item) => {
+      item.reject(err);
+      inflightRequests.delete(item.cacheKey);
+    });
+  }
+}
+
+export function translateText(
   text: string,
-  targetLang?: AppLang
+  targetLang?: AppLang,
+  options?: { immediate?: boolean }
 ): Promise<TranslationResult> {
   const trimmed = text.trim();
   const sourceLang = detectTextLanguage(trimmed);
@@ -62,33 +152,36 @@ export async function translateText(
 
   const cached = memoryCache.get(key);
   if (cached) {
-    return cached;
+    return Promise.resolve(cached);
   }
 
-  const response = await fetch('/api/translate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: trimmed, targetLang: resolvedTarget }),
+  const inflight = inflightRequests.get(key);
+  if (inflight) {
+    return inflight;
+  }
+
+  const promise = new Promise<TranslationResult>((resolve, reject) => {
+    batchQueue.push({
+      text: trimmed,
+      targetLang: resolvedTarget,
+      cacheKey: key,
+      resolve,
+      reject,
+    });
+
+    if (options?.immediate || batchQueue.length >= 12) {
+      if (batchTimer !== null) {
+        window.clearTimeout(batchTimer);
+        batchTimer = null;
+      }
+      void flushBatchQueue();
+    } else if (batchTimer === null) {
+      batchTimer = window.setTimeout(() => {
+        void flushBatchQueue();
+      }, 65);
+    }
   });
 
-  const data = (await response.json().catch(() => ({}))) as {
-    translatedText?: string;
-    sourceLang?: AppLang;
-    targetLang?: AppLang;
-    error?: string;
-  };
-
-  if (!response.ok || !data.translatedText) {
-    throw new Error(data.error ?? 'Échec de la traduction automatique.');
-  }
-
-  const result: TranslationResult = {
-    translatedText: data.translatedText,
-    sourceLang: data.sourceLang ?? sourceLang,
-    targetLang: data.targetLang ?? resolvedTarget,
-  };
-
-  memoryCache.set(key, result);
-  saveCacheToStorage();
-  return result;
+  inflightRequests.set(key, promise);
+  return promise;
 }

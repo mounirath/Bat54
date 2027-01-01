@@ -7,13 +7,14 @@ import {
   LogOut,
   MessageCircle,
   Phone,
+  Plus,
   Search,
   ShieldCheck,
   Users,
   Video,
   Wallet,
 } from 'lucide-react';
-import { AppView, NotificationItem, UserAccount } from '../../types';
+import { AppView, Conversation, NotificationItem, UserAccount } from '../../types';
 import { Avatar, LanguageToggle } from '../ui/Common';
 import { PWAInstallButton } from '../ui/PWAComponents';
 import { formatRelativeTime } from '../../utils/format';
@@ -32,6 +33,9 @@ interface AppShellProps {
   onOpenDirectChat: (userId: string) => void;
   onStartDirectCall: (userId: string, mode: 'audio' | 'video') => void;
   onOpenGeneralGroup: () => void;
+  conversations: Conversation[];
+  onOpenGroupConversation: (conversationId: string) => void;
+  onCreateNewGroupShortcut: () => void;
   children: React.ReactNode;
 }
 
@@ -48,6 +52,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenDirectChat,
   onStartDirectCall,
   onOpenGeneralGroup,
+  conversations,
+  onOpenGroupConversation,
+  onCreateNewGroupShortcut,
   children,
 }) => {
   const { t, lang } = useI18n();
@@ -80,6 +87,22 @@ export const AppShell: React.FC<AppShellProps> = ({
   const onlineCount = useMemo(
     () => users.filter((u) => u.id !== currentUser.id && u.isOnline).length,
     [users, currentUser.id]
+  );
+
+  const groupConversations = useMemo(
+    () =>
+      conversations
+        .filter(
+          (c) =>
+            c.type === 'general' ||
+            (c.type === 'group' && c.participantIds.includes(currentUser.id))
+        )
+        .sort((a, b) => {
+          if (a.type === 'general') return -1;
+          if (b.type === 'general') return 1;
+          return b.lastMessageAt - a.lastMessageAt;
+        }),
+    [conversations, currentUser.id]
   );
 
   const isWideView = activeView === 'admin' || activeView === 'messages' || activeView === 'directory';
@@ -335,10 +358,62 @@ export const AppShell: React.FC<AppShellProps> = ({
           {children}
         </main>
 
-        {/* Right Sidebar: Voisins en ligne (Messenger contacts) */}
+        {/* Right Sidebar: Groupes de discussion + Voisins en ligne (Messenger contacts) */}
         {!isWideView && (
-          <aside className="sticky top-[76px] hidden w-[285px] shrink-0 lg:block">
-            <div className="flex max-h-[calc(100vh-100px)] flex-col overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white">
+          <aside className="sticky top-[76px] hidden w-[285px] shrink-0 space-y-4 lg:block">
+            <div className="overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white">
+              <div className="flex items-center justify-between border-b border-[#EFECE6] px-4 py-3">
+                <h2 className="font-display text-sm font-semibold text-[#2C2420]">
+                  {lang === 'ar' ? 'مجموعات النقاش' : 'Groupes de discussion'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={onCreateNewGroupShortcut}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#F7EBE9] px-2 text-[11px] font-medium text-[#A63D32] transition-colors hover:bg-[#A63D32] hover:text-white"
+                  title={lang === 'ar' ? 'إنشاء مجموعة جديدة' : 'Créer un groupe'}
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>{lang === 'ar' ? 'جديد' : 'Nouveau'}</span>
+                </button>
+              </div>
+              <div className="slim-scroll max-h-56 divide-y divide-[#F5F2EC] overflow-y-auto px-2 py-1.5">
+                {groupConversations.map((group) => {
+                  const unread = group.unreadBy[currentUser.id] ?? 0;
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      onClick={() => onOpenGroupConversation(group.id)}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-start transition-colors hover:bg-[#F3F2EF]"
+                    >
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#FBF7F2] ${
+                          group.type === 'general' ? 'bg-[#A63D32]' : 'bg-[#4A5D52]'
+                        }`}
+                      >
+                        <Users className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-medium text-[#2C2420]">
+                          {group.name}
+                        </div>
+                        <div className="truncate text-[11px] text-[#847871] tabular-nums">
+                          {group.participantIds.length}{' '}
+                          {lang === 'ar' ? 'عضواً' : 'membres'}
+                        </div>
+                      </div>
+                      {unread > 0 && (
+                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#A63D32] px-1.5 text-[10px] font-semibold text-white tabular-nums">
+                          {unread}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex max-h-[calc(100vh-320px)] flex-col overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white">
               <div className="border-b border-[#EFECE6] px-4 py-3.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-sm font-semibold text-[#2C2420]">

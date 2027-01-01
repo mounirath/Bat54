@@ -89,6 +89,7 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>('feed');
   const [adminTab, setAdminTab] = useState<'finance' | 'works' | 'tenants'>('finance');
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>('conv_general');
+  const [openCreateGroupSignal, setOpenCreateGroupSignal] = useState(0);
   const [chatHeads, setChatHeads] = useState<ChatHeadState[]>([]);
   const [activeCall, setActiveCall] = useState<ActiveCallState | null>(null);
   const [toast, setToast] = useState<{ text: string; tone?: 'info' | 'ok' } | null>(null);
@@ -398,7 +399,7 @@ export default function App() {
     }));
   };
 
-  const handleCreateGroup = (name: string, participantIds: string[]) => {
+  const handleCreateGroup = (name: string, participantIds: string[], description?: string) => {
     if (!currentUser) return;
     const newId = uid('conv_grp');
     const uniqueIds = Array.from(new Set(participantIds));
@@ -410,7 +411,7 @@ export default function App() {
           id: newId,
           type: 'group',
           name,
-          description: `Sous-groupe créé par ${currentUser.fullName}`,
+          description: description || `Sous-groupe créé par ${currentUser.fullName}`,
           participantIds: uniqueIds,
           createdBy: currentUser.id,
           createdAt: Date.now(),
@@ -421,6 +422,70 @@ export default function App() {
     }));
     setSelectedConversationId(newId);
     showToast(`Groupe « ${name} » créé.`, 'ok');
+  };
+
+  const handleAddGroupMembers = (conversationId: string, memberIds: string[]) => {
+    if (memberIds.length === 0) return;
+    setDb((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id === conversationId
+          ? {
+              ...c,
+              participantIds: Array.from(new Set([...c.participantIds, ...memberIds])),
+            }
+          : c
+      ),
+    }));
+    showToast(
+      `${memberIds.length} voisin${memberIds.length > 1 ? 's' : ''} ajouté${memberIds.length > 1 ? 's' : ''} au groupe.`,
+      'ok'
+    );
+  };
+
+  const handleRemoveGroupMember = (conversationId: string, memberId: string) => {
+    setDb((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id === conversationId
+          ? {
+              ...c,
+              participantIds: c.participantIds.filter((id) => id !== memberId),
+            }
+          : c
+      ),
+    }));
+    showToast('Membre retiré du groupe.', 'info');
+  };
+
+  const handleRenameGroup = (conversationId: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setDb((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id === conversationId ? { ...c, name: trimmed } : c
+      ),
+    }));
+    showToast(`Groupe renommé en « ${trimmed} ».`, 'ok');
+  };
+
+  const handleLeaveGroup = (conversationId: string) => {
+    if (!currentUser) return;
+    setDb((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id === conversationId
+          ? {
+              ...c,
+              participantIds: c.participantIds.filter((id) => id !== currentUser.id),
+            }
+          : c
+      ),
+    }));
+    setChatHeads((prev) => prev.filter((h) => h.conversationId !== conversationId));
+    setSelectedConversationId('conv_general');
+    showToast('Vous avez quitté le groupe.', 'info');
   };
 
   const handleDemoAddExpiredAndPurge = (conversationId: string) => {
@@ -682,6 +747,20 @@ export default function App() {
             openChatHead('conv_general');
           }
         }}
+        conversations={db.conversations}
+        onOpenGroupConversation={(conversationId) => {
+          setSelectedConversationId(conversationId);
+          markConversationRead(conversationId, currentUser.id);
+          if (window.innerWidth < 768) {
+            setActiveView('messages');
+          } else {
+            openChatHead(conversationId);
+          }
+        }}
+        onCreateNewGroupShortcut={() => {
+          setActiveView('messages');
+          setOpenCreateGroupSignal((prev) => prev + 1);
+        }}
       >
         {activeView === 'feed' && (
           <FeedView
@@ -730,12 +809,17 @@ export default function App() {
             messages={db.messages}
             purgeSummary={db.purgeSummary}
             selectedConversationId={selectedConversationId}
+            openCreateGroupSignal={openCreateGroupSignal}
             onSelectConversation={(id) => {
               setSelectedConversationId(id);
               markConversationRead(id, currentUser.id);
             }}
             onSendMessage={handleSendMessage}
             onCreateGroup={handleCreateGroup}
+            onAddGroupMembers={handleAddGroupMembers}
+            onRemoveGroupMember={handleRemoveGroupMember}
+            onRenameGroup={handleRenameGroup}
+            onLeaveGroup={handleLeaveGroup}
             onOpenChatHead={(id) => openChatHead(id)}
             onStartCall={(id, mode) => startCallForConversation(id, mode, false)}
             onSimulateIncomingCall={(id, mode) => startCallForConversation(id, mode, true)}

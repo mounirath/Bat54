@@ -4,6 +4,7 @@ import {
   Image as ImageIcon,
   Languages,
   Lightbulb,
+  Loader2,
   MessageSquare,
   Pin,
   Send,
@@ -25,6 +26,7 @@ import { Avatar, MediaFrame } from '../ui/Common';
 import { InlineTranslator } from '../ui/InlineTranslator';
 import { saveMediaFile } from '../../data/mediaStorage';
 import { useI18n } from '../../i18n/I18nContext';
+import { getSuggestedTargetLang, translateText } from '../../services/translate';
 import { formatRelativeTime, uid } from '../../utils/format';
 
 interface FeedViewProps {
@@ -61,6 +63,7 @@ interface CommentNodeProps {
   comment: CommentItem;
   usersById: Map<string, UserAccount>;
   currentUserId: string;
+  autoTrigger?: boolean;
   depth?: number;
   onLike: (commentId: string) => void;
   onReply: (parentId: string, content: string) => void;
@@ -70,6 +73,7 @@ const CommentNode: React.FC<CommentNodeProps> = ({
   comment,
   usersById,
   currentUserId,
+  autoTrigger = false,
   depth = 0,
   onLike,
   onReply,
@@ -104,7 +108,7 @@ const CommentNode: React.FC<CommentNodeProps> = ({
             <p className="mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed text-[#2C2420]">
               {comment.content}
             </p>
-            <InlineTranslator text={comment.content} compact />
+            <InlineTranslator text={comment.content} autoTrigger={autoTrigger} compact />
           </div>
           <div className="mt-1 flex items-center gap-4 px-2 text-[11px] text-[#5C514B]">
             <span>{formatRelativeTime(comment.createdAt)}</span>
@@ -158,6 +162,7 @@ const CommentNode: React.FC<CommentNodeProps> = ({
               comment={reply}
               usersById={usersById}
               currentUserId={currentUserId}
+              autoTrigger={autoTrigger}
               depth={depth + 1}
               onLike={onLike}
               onReply={onReply}
@@ -181,11 +186,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
   onDeletePost,
   onOpenDirectChat,
 }) => {
-  const { t, autoTranslate, setAutoTranslate } = useI18n();
+  const { t, lang, autoTranslate, setAutoTranslate } = useI18n();
   const [filter, setFilter] = useState<'all' | PostCategory>('all');
   const [composerOpen, setComposerOpen] = useState(false);
   const [postTitle, setPostTitle] = useState('');
   const [postContent, setPostContent] = useState('');
+  const [translatingPostDraft, setTranslatingPostDraft] = useState(false);
   const [postCategory, setPostCategory] = useState<PostCategory>(
     currentUser.role === 'admin' ? 'official' : 'discussion'
   );
@@ -396,8 +402,43 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#5C514B] hover:bg-[#F3F2EF] hover:text-[#2C2420]"
                 >
                   <Video className="h-4 w-4 text-[#A63D32]" />
-                  Vidéo
+                  {t.video}
                 </button>
+                {postContent.trim().length > 0 && (
+                  <button
+                    type="button"
+                    disabled={translatingPostDraft}
+                    onClick={async () => {
+                      setTranslatingPostDraft(true);
+                      setMediaError('');
+                      try {
+                        const target = getSuggestedTargetLang(postContent);
+                        const [contentRes, titleRes] = await Promise.all([
+                          translateText(postContent, target, { immediate: true }),
+                          postTitle.trim()
+                            ? translateText(postTitle, target, { immediate: true })
+                            : Promise.resolve(null),
+                        ]);
+                        setPostContent(contentRes.translatedText);
+                        if (titleRes) setPostTitle(titleRes.translatedText);
+                      } catch (err) {
+                        setMediaError(
+                          err instanceof Error ? err.message : 'Erreur de traduction.'
+                        );
+                      } finally {
+                        setTranslatingPostDraft(false);
+                      }
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#FBF7F2] px-3 text-xs font-medium text-[#A63D32] hover:bg-[#F7EBE9] disabled:opacity-50"
+                  >
+                    {translatingPostDraft ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Languages className="h-3.5 w-3.5" />
+                    )}
+                    {lang === 'ar' ? 'ترجمة المسودة' : 'Traduire FR ⇄ AR'}
+                  </button>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -738,6 +779,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                         comment={comment}
                         usersById={usersById}
                         currentUserId={currentUser.id}
+                        autoTrigger={autoTranslate}
                         onLike={(cId) => onToggleCommentLike(post.id, cId)}
                         onReply={(parentId, txt) => onAddComment(post.id, txt, parentId)}
                       />

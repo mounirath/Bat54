@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Languages, Loader2 } from 'lucide-react';
 import { AppLang, useI18n } from '../../i18n/I18nContext';
-import { detectTextLanguage, translateText } from '../../services/translate';
+import {
+  detectTextLanguage,
+  getCachedTranslation,
+  translateText,
+} from '../../services/translate';
 
 interface InlineTranslatorProps {
   text: string;
@@ -17,13 +21,6 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
   compact = false,
 }) => {
   const { lang, t } = useI18n();
-  const [translated, setTranslated] = useState<string | null>(null);
-  const [sourceLang, setSourceLang] = useState<AppLang | null>(null);
-  const [targetLang, setTargetLang] = useState<AppLang | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [visible, setVisible] = useState(false);
-
   const detectedSource = detectTextLanguage(text);
   const desiredTarget: AppLang = autoTrigger
     ? lang
@@ -31,13 +28,27 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
       ? 'fr'
       : 'ar';
 
+  const cachedInitial = getCachedTranslation(text, desiredTarget);
+  const [translated, setTranslated] = useState<string | null>(
+    cachedInitial?.translatedText ?? null
+  );
+  const [sourceLang, setSourceLang] = useState<AppLang | null>(
+    cachedInitial?.sourceLang ?? null
+  );
+  const [targetLang, setTargetLang] = useState<AppLang | null>(
+    cachedInitial?.targetLang ?? null
+  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [visible, setVisible] = useState(Boolean(autoTrigger && detectedSource !== lang && cachedInitial));
+
   const needsAutoTranslate = autoTrigger && detectedSource !== lang;
 
   const runTranslation = async (target: AppLang) => {
     setLoading(true);
     setError('');
     try {
-      const res = await translateText(text, target);
+      const res = await translateText(text, target, { immediate: true });
       setTranslated(res.translatedText);
       setSourceLang(res.sourceLang);
       setTargetLang(res.targetLang);
@@ -50,14 +61,23 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
   };
 
   useEffect(() => {
-    let active = true;
     if (!needsAutoTranslate) {
+      if (!autoTrigger) return;
+      setVisible(false);
       return;
     }
-    if (translated && targetLang === lang) {
+
+    const cached = getCachedTranslation(text, lang);
+    if (cached) {
+      setTranslated(cached.translatedText);
+      setSourceLang(cached.sourceLang);
+      setTargetLang(cached.targetLang);
       setVisible(true);
+      setLoading(false);
       return;
     }
+
+    let active = true;
     setLoading(true);
     setError('');
     translateText(text, lang)
@@ -75,11 +95,11 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needsAutoTranslate, lang, text]);
+  }, [needsAutoTranslate, autoTrigger, lang, text]);
 
   if (!text.trim()) return null;
 
@@ -102,7 +122,7 @@ export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
           } else if (translated && targetLang === desiredTarget) {
             setVisible(true);
           } else {
-            runTranslation(desiredTarget);
+            void runTranslation(desiredTarget);
           }
         }}
         className={`inline-flex items-center gap-1 text-[11px] font-medium transition-colors disabled:opacity-60 ${
