@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   Building2,
   HardHat,
   Home,
   LogOut,
+  Menu,
   MessageCircle,
   Phone,
   Plus,
@@ -13,6 +14,7 @@ import {
   Users,
   Video,
   Wallet,
+  X,
 } from 'lucide-react';
 import { AppView, Conversation, NotificationItem, UserAccount } from '../../types';
 import { Avatar, LanguageToggle } from '../ui/Common';
@@ -59,7 +61,17 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const { t, lang } = useI18n();
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [contactSearch, setContactSearch] = useState('');
+
+  useEffect(() => {
+    if (!showMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMenu(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showMenu]);
 
   const isAdmin = currentUser.role === 'admin';
 
@@ -112,19 +124,34 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Fixed Facebook-inspired top navigation bar */}
       <header className="sticky top-0 z-40 h-14 border-b border-[#E5E2DC] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-3 sm:px-5">
-          {/* Zone 1: Single-line brand mark */}
-          <button
-            type="button"
-            onClick={() => onChangeView('feed')}
-            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap focus-visible:outline-none"
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#A63D32] font-display text-sm font-bold text-[#FBF7F2]">
-              54
-            </span>
-            <span className="font-display text-lg font-semibold tracking-tight text-[#2C2420]">
-              {t.brand}
-            </span>
-          </button>
+          {/* Zone 1: Hamburger trigger + Single-line brand mark */}
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifMenu(false);
+                setShowMenu(true);
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#2C2420] transition-colors hover:bg-[#F3F2EF] xl:hidden"
+              aria-label={lang === 'ar' ? 'فتح القائمة' : 'Ouvrir le menu'}
+              aria-expanded={showMenu}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeView('feed')}
+              className="flex shrink-0 items-center gap-2.5 whitespace-nowrap focus-visible:outline-none"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#A63D32] font-display text-sm font-bold text-[#FBF7F2]">
+                54
+              </span>
+              <span className="font-display text-lg font-semibold tracking-tight text-[#2C2420]">
+                {t.brand}
+              </span>
+            </button>
+          </div>
 
           {/* Zone 2: Primary icon navigation (Desktop) */}
           <nav
@@ -267,6 +294,190 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Slide-out Hamburger Navigation Drawer */}
+      {showMenu && (
+        <div className="fixed inset-0 z-50 flex xl:hidden" role="dialog" aria-modal="true" aria-label={t.brand}>
+          <div
+            className="fixed inset-0 bg-[#241D19]/45 backdrop-blur-[1px]"
+            onClick={() => setShowMenu(false)}
+          />
+          <aside className="relative z-10 flex h-full w-[300px] max-w-[85vw] flex-col border-e border-[#E5E2DC] bg-white shadow-2xl">
+            {/* Drawer Header */}
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#EFECE6] px-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#A63D32] font-display text-xs font-bold text-[#FBF7F2]">
+                  54
+                </span>
+                <span className="font-display text-base font-semibold text-[#2C2420]">
+                  {t.brand}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMenu(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[#5C514B] hover:bg-[#F3F2EF] hover:text-[#2C2420]"
+                aria-label={lang === 'ar' ? 'إغلاق القائمة' : 'Fermer le menu'}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="slim-scroll flex-1 space-y-4 overflow-y-auto p-4">
+              {/* Current User */}
+              <div className="flex items-center gap-3 rounded-xl border border-[#EFECE6] bg-[#FBF7F2] p-3">
+                <Avatar user={currentUser} size="md" showPresence />
+                <div className="min-w-0">
+                  <div className="truncate font-display text-sm font-semibold text-[#2C2420]">
+                    {currentUser.fullName}
+                  </div>
+                  <div className="truncate text-xs text-[#847871]">
+                    {currentUser.apartment}
+                    {currentUser.role === 'tenant'
+                      ? currentUser.floor === 0
+                        ? ' · RDC'
+                        : currentUser.floor === 1
+                          ? ' · 1er'
+                          : ` · ${currentUser.floor}e`
+                      : ''}
+                  </div>
+                </div>
+              </div>
+
+              {/* Primary Navigation */}
+              <nav className="space-y-1" aria-label={lang === 'ar' ? 'القائمة الجانبية' : 'Menu latéral'}>
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeView(item.id);
+                        setShowMenu(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-[#F7EBE9] text-[#A63D32]'
+                          : 'text-[#5C514B] hover:bg-[#F3F2EF] hover:text-[#2C2420]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-[18px] w-[18px]" />
+                        {item.label}
+                      </span>
+                      {item.badge !== undefined && item.badge > 0 && (
+                        <span className="rounded-full bg-[#A63D32] px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView('notifications');
+                    setShowMenu(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    activeView === 'notifications'
+                      ? 'bg-[#F7EBE9] text-[#A63D32]'
+                      : 'text-[#5C514B] hover:bg-[#F3F2EF] hover:text-[#2C2420]'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Bell className="h-[18px] w-[18px]" />
+                    {t.navNotifications}
+                  </span>
+                  {unreadNotifications.length > 0 && (
+                    <span className="rounded-full bg-[#2C2420] px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                      {unreadNotifications.length}
+                    </span>
+                  )}
+                </button>
+              </nav>
+
+              {/* Group Discussions */}
+              <div className="border-t border-[#EFECE6] pt-4">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <span className="text-xs font-semibold text-[#5C514B]">
+                    {lang === 'ar' ? 'مجموعات النقاش' : 'Groupes de discussion'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMenu(false);
+                      onCreateNewGroupShortcut();
+                    }}
+                    className="inline-flex h-6 items-center gap-1 rounded-md bg-[#F7EBE9] px-2 text-[11px] font-medium text-[#A63D32] hover:bg-[#A63D32] hover:text-white"
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>{lang === 'ar' ? 'جديد' : 'Nouveau'}</span>
+                  </button>
+                </div>
+                <div className="space-y-1">
+                  {groupConversations.map((group) => {
+                    const unread = group.unreadBy[currentUser.id] ?? 0;
+                    return (
+                      <button
+                        key={group.id}
+                        type="button"
+                        onClick={() => {
+                          setShowMenu(false);
+                          onOpenGroupConversation(group.id);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-start transition-colors hover:bg-[#F3F2EF]"
+                      >
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#FBF7F2] ${
+                            group.type === 'general' ? 'bg-[#A63D32]' : 'bg-[#4A5D52]'
+                          }`}
+                        >
+                          <Users className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#2C2420]">
+                          {group.name}
+                        </span>
+                        {unread > 0 && (
+                          <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#A63D32] px-1.5 text-[10px] font-semibold text-white tabular-nums">
+                            {unread}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <PWAInstallButton variant="card" />
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="shrink-0 space-y-2 border-t border-[#EFECE6] bg-[#FDFCFA] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#5C514B]">
+                  {lang === 'ar' ? 'اللغة' : 'Langue'}
+                </span>
+                <LanguageToggle compact />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMenu(false);
+                  onLogout();
+                }}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E5E2DC] bg-white text-sm font-medium text-[#8C3127] transition-colors hover:bg-[#F7EBE9]"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>{t.logout}</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* Main Responsive 3-column Facebook layout */}
       <div className="mx-auto flex max-w-[1440px] items-start gap-5 px-3 pb-24 pt-5 sm:px-5 lg:pb-10">
