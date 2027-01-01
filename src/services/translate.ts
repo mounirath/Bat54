@@ -187,7 +187,7 @@ export function translateText(
       reject,
     });
 
-    if (options?.immediate || batchQueue.length >= 12) {
+    if (options?.immediate || batchQueue.length >= 15) {
       if (batchTimer !== null) {
         window.clearTimeout(batchTimer);
         batchTimer = null;
@@ -196,7 +196,7 @@ export function translateText(
     } else if (batchTimer === null) {
       batchTimer = window.setTimeout(() => {
         void flushBatchQueue();
-      }, 65);
+      }, 40);
     }
   });
 

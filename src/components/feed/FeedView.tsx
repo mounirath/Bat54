@@ -42,17 +42,17 @@ interface FeedViewProps {
   onOpenDirectChat: (userId: string) => void;
 }
 
-const REACTION_META: Record<ReactionType, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
-  like: { label: "J'aime", icon: ThumbsUp },
-  solidarity: { label: 'Solidaire', icon: Heart },
-  useful: { label: 'Utile', icon: Lightbulb },
-  bravo: { label: 'Bravo', icon: Sparkles },
+const REACTION_META: Record<ReactionType, { label: string; labelAr: string; icon: React.ComponentType<{ className?: string }> }> = {
+  like: { label: "J'aime", labelAr: 'أعجبني', icon: ThumbsUp },
+  solidarity: { label: 'Solidaire', labelAr: 'تضامن', icon: Heart },
+  useful: { label: 'Utile', labelAr: 'مفيد', icon: Lightbulb },
+  bravo: { label: 'Bravo', labelAr: 'أحسنت', icon: Sparkles },
 };
 
-const CATEGORY_LABELS: Record<PostCategory, string> = {
-  official: 'Annonce officielle',
-  works: 'Travaux',
-  discussion: 'Discussion voisins',
+const CATEGORY_LABELS: Record<PostCategory, { fr: string; ar: string }> = {
+  official: { fr: 'Annonce officielle', ar: 'إعلان رسمي' },
+  works: { fr: 'Travaux', ar: 'الأشغال' },
+  discussion: { fr: 'Discussion voisins', ar: 'نقاشات الجيران' },
 };
 
 function countAllComments(comments: CommentItem[]): number {
@@ -337,7 +337,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                           : 'bg-[#F3F2EF] text-[#5C514B] hover:text-[#2C2420]'
                       }`}
                     >
-                      {CATEGORY_LABELS[cat]}
+                      {CATEGORY_LABELS[cat][lang]}
                     </button>
                   )
                 )}
@@ -583,7 +583,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-[#847871]">
-                      <span>{CATEGORY_LABELS[post.category]}</span>
+                      <span>{CATEGORY_LABELS[post.category][lang]}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatRelativeTime(post.createdAt)}</span>
                       {post.pinned && (
@@ -591,7 +591,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                           <span aria-hidden="true">·</span>
                           <span className="inline-flex items-center gap-1 font-medium text-[#A63D32]">
                             <Pin className="h-3 w-3" />
-                            Épinglée
+                            {lang === 'ar' ? 'مثبّت' : 'Épinglée'}
                           </span>
                         </>
                       )}
@@ -673,7 +673,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
               <div className="flex items-center justify-between border-b border-[#EFECE6] px-4 py-2.5 text-xs text-[#5C514B] sm:px-5 tabular-nums">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   {totalReactions === 0 ? (
-                    <span className="text-[#847871]">Soyez le premier à réagir</span>
+                    <span className="text-[#847871]">
+                      {lang === 'ar' ? 'كن أول من يتفاعل' : 'Soyez le premier à réagir'}
+                    </span>
                   ) : (
                     (Object.keys(post.reactions) as ReactionType[])
                       .filter((r) => post.reactions[r].length > 0)
@@ -682,7 +684,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                         return (
                           <span key={r} className="inline-flex items-center gap-1 text-[#5C514B]">
                             <RIcon className="h-3.5 w-3.5 text-[#A63D32]" />
-                            <span>{REACTION_META[r].label}</span>
+                            <span>{lang === 'ar' ? REACTION_META[r].labelAr : REACTION_META[r].label}</span>
                             <span className="text-[#847871]">{post.reactions[r].length}</span>
                           </span>
                         );
@@ -696,7 +698,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   }
                   className="shrink-0 hover:underline"
                 >
-                  {totalComments} commentaire{totalComments > 1 ? 's' : ''}
+                  {lang === 'ar'
+                    ? `${totalComments} تعليق`
+                    : `${totalComments} commentaire${totalComments > 1 ? 's' : ''}`}
                 </button>
               </div>
 
@@ -717,12 +721,16 @@ export const FeedView: React.FC<FeedViewProps> = ({
                         {React.createElement(REACTION_META[myReaction].icon, {
                           className: 'h-4 w-4',
                         })}
-                        <span>{REACTION_META[myReaction].label}</span>
+                        <span>
+                          {lang === 'ar'
+                            ? REACTION_META[myReaction].labelAr
+                            : REACTION_META[myReaction].label}
+                        </span>
                       </>
                     ) : (
                       <>
                         <ThumbsUp className="h-4 w-4" />
-                        <span>Réagir</span>
+                        <span>{t.react}</span>
                       </>
                     )}
                   </button>
@@ -752,7 +760,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                               }`}
                             >
                               <RIcon className="h-3.5 w-3.5" />
-                              {REACTION_META[rKey].label}
+                              {lang === 'ar' ? REACTION_META[rKey].labelAr : REACTION_META[rKey].label}
                             </button>
                           );
                         })}

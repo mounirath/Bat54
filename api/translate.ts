@@ -28,6 +28,10 @@ function cleanTranslatedText(raw: string): string {
   return out;
 }
 
+export const config = {
+  maxDuration: 30,
+};
+
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');

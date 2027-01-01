@@ -47,6 +47,36 @@ function extractJsonArray(raw: string): Array<{ i: number; translatedText: strin
   return parsed as Array<{ i: number; translatedText: string }>;
 }
 
+export const config = {
+  maxDuration: 30,
+};
+
+async function translateSingle(
+  ai: GoogleGenAI,
+  text: string,
+  sourceLang: 'fr' | 'ar',
+  targetLang: 'fr' | 'ar'
+): Promise<TranslationItem> {
+  if (sourceLang === targetLang) {
+    return { translatedText: text, sourceLang, targetLang };
+  }
+  const targetName =
+    targetLang === 'ar'
+      ? 'arabe moderne standard clair, naturel et accessible à tous'
+      : 'français naturel, clair, poli et courant';
+  const sourceName = sourceLang === 'ar' ? 'arabe' : 'français';
+  const interaction = await ai.interactions.create({
+    model: 'gemini-helium',
+    input: text,
+    system_instruction: `Traducteur bilingue FR⇄AR pour la copropriété "Bâtiment 54". Traduis fidèlement du ${sourceName} vers le ${targetName}. Glossaire : syndic = إدارة العمارة, ascenseur = المصعد, étage = الطابق, RDC = الطابق الأرضي, cotisation = المستحق, travaux = الأشغال, voisin = جار, Appt = شقة. Comprends la darja/arabe maghrébin. Préserve emojis, noms propres, numéros d'appartement, dates, heures, montants en DA et retours à la ligne. Renvoie UNIQUEMENT le texte traduit.`,
+    generation_config: { thinking_level: 'minimal' },
+    store: false,
+  });
+  const translatedText = cleanTranslatedText(interaction.output_text ?? '');
+  if (!translatedText) throw new Error('EMPTY_TRANSLATION');
+  return { translatedText, sourceLang, targetLang };
+}
+
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -115,49 +145,77 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
 
+    if (pending.length === 1) {
+      const single = pending[0];
+      const clean = await translateSingle(ai, single.text, single.sourceLang, single.targetLang);
+      serverCache.set(single.cacheKey, clean);
+      results[single.idx] = clean;
+      res.status(200).json({ results });
+      return;
+    }
+
     const payload = pending.map((p, i) => ({ i, target: p.targetLang, text: p.text }));
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: JSON.stringify(payload),
-      system_instruction:
-        'Tu es un traducteur bilingue instantané français/arabe pour "Bâtiment 54". Pour chaque élément du tableau JSON reçu, traduis "text" vers la langue "target" ("ar" = arabe moderne clair et naturel, "fr" = français naturel et courant). Comprends la darja/arabe maghrébin. Préserve emojis, noms propres, numéros d’appartement, dates, heures, montants en dinars algériens (DA) et retours à la ligne. Renvoie strictement un tableau JSON avec "i" et "translatedText".',
-      generation_config: { thinking_level: 'minimal' },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              i: { type: 'integer' },
-              translatedText: { type: 'string' },
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: JSON.stringify(payload),
+        system_instruction:
+          'Traducteur bilingue instantané FR⇄AR pour "Bâtiment 54". Pour chaque élément JSON, traduis "text" vers "target" ("ar" = arabe moderne clair et naturel, "fr" = français naturel et courant). Glossaire : syndic = إدارة العمارة, ascenseur = المصعد, étage = الطابق, RDC = الطابق الأرضي, cotisation = المستحق, travaux = الأشغال, voisin = جار, Appt = شقة. Comprends la darja/arabe maghrébin. Préserve emojis, noms propres, numéros d’appartement, dates, heures, montants en DA et retours à la ligne. Renvoie strictement un tableau JSON avec "i" et "translatedText".',
+        generation_config: { thinking_level: 'minimal' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                i: { type: 'integer' },
+                translatedText: { type: 'string' },
+              },
+              required: ['i', 'translatedText'],
             },
-            required: ['i', 'translatedText'],
           },
         },
-      },
-      store: false,
-    });
+        store: false,
+      });
 
-    const parsed = extractJsonArray(interaction.output_text ?? '[]');
-    for (const row of parsed) {
-      const targetEntry = pending[row.i];
-      if (!targetEntry || typeof row.translatedText !== 'string') continue;
-      const cleanedText = cleanTranslatedText(row.translatedText);
-      if (!cleanedText) continue;
-      const clean: TranslationItem = {
-        translatedText: cleanedText,
-        sourceLang: targetEntry.sourceLang,
-        targetLang: targetEntry.targetLang,
-      };
-      if (serverCache.size >= 400) {
-        const firstKey = serverCache.keys().next().value;
-        if (firstKey) serverCache.delete(firstKey);
+      const parsed = extractJsonArray(interaction.output_text ?? '[]');
+      for (const row of parsed) {
+        const targetEntry = pending[row.i];
+        if (!targetEntry || typeof row.translatedText !== 'string') continue;
+        const cleanedText = cleanTranslatedText(row.translatedText);
+        if (!cleanedText) continue;
+        const clean: TranslationItem = {
+          translatedText: cleanedText,
+          sourceLang: targetEntry.sourceLang,
+          targetLang: targetEntry.targetLang,
+        };
+        if (serverCache.size >= 400) {
+          const firstKey = serverCache.keys().next().value;
+          if (firstKey) serverCache.delete(firstKey);
+        }
+        serverCache.set(targetEntry.cacheKey, clean);
+        results[targetEntry.idx] = clean;
       }
-      serverCache.set(targetEntry.cacheKey, clean);
-      results[targetEntry.idx] = clean;
+    } catch (batchErr) {
+      console.warn('Vercel batch parse/call failed, falling back to single calls:', batchErr);
+    }
+
+    const missing = pending.filter((entry) => !results[entry.idx]);
+    if (missing.length > 0) {
+      await Promise.allSettled(
+        missing.map(async (entry) => {
+          const clean = await translateSingle(ai, entry.text, entry.sourceLang, entry.targetLang);
+          if (serverCache.size >= 400) {
+            const firstKey = serverCache.keys().next().value;
+            if (firstKey) serverCache.delete(firstKey);
+          }
+          serverCache.set(entry.cacheKey, clean);
+          results[entry.idx] = clean;
+        })
+      );
     }
 
     res.status(200).json({ results });
