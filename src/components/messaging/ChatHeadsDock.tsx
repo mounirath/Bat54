@@ -71,7 +71,7 @@ export const ChatHeadsDock: React.FC<ChatHeadsDockProps> = ({
   const openWindows = chatHeads.filter((h) => !h.minimized).slice(-2);
 
   return (
-    <div className="pointer-events-none fixed bottom-16 right-3 z-50 flex items-end gap-3 lg:bottom-4 lg:right-5">
+    <div className="pointer-events-none fixed bottom-4 right-3 z-50 flex items-end gap-3 lg:bottom-4 lg:right-5">
       {/* Expanded Mini-Chat Windows (Desktop & Tablet) */}
       <div className="hidden items-end gap-3 md:flex">
         {openWindows.map((head) => {

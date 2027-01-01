@@ -88,8 +88,6 @@ export const AppShell: React.FC<AppShellProps> = ({
     ...(isAdmin ? [{ id: 'admin' as AppView, label: t.navAdmin, icon: ShieldCheck }] : []),
   ];
 
-  const mobileTabs = navItems.slice(0, 5);
-
   const neighborContacts = useMemo(() => {
     const q = contactSearch.trim().toLowerCase();
     return users
@@ -507,7 +505,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       )}
 
       {/* Main Responsive 3-column Facebook layout */}
-      <div className="mx-auto flex max-w-[1440px] items-start gap-5 px-3 pb-24 pt-5 sm:px-5 lg:pb-10">
+      <div className="mx-auto flex max-w-[1440px] items-start gap-5 px-3 pb-6 pt-5 sm:px-5 lg:pb-10">
         {/* Left Navigation Rail (Desktop XL) */}
         <aside className="sticky top-[76px] hidden w-[250px] shrink-0 space-y-4 xl:block">
           <div className="rounded-2xl border border-[#E5E2DC] bg-white p-4">
@@ -728,39 +726,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           </aside>
         )}
       </div>
-
-      {/* Mobile Bottom Thumb Bar (keeps sticky chrome <= 15% of viewport) */}
-      <nav
-        aria-label="Navigation mobile"
-        className="pb-safe fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E2DC] bg-white/95 backdrop-blur-md lg:hidden"
-      >
-        <div className={`grid h-14 items-center ${isAdmin ? 'grid-cols-6' : 'grid-cols-5'}`}>
-          {(isAdmin ? navItems : mobileTabs).map((item) => {
-            const Icon = item.icon;
-            const isActive = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChangeView(item.id)}
-                className={`relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-                  isActive ? 'text-[#A63D32]' : 'text-[#5C514B]'
-                }`}
-              >
-                <div className="relative">
-                  <Icon className="h-[19px] w-[19px]" />
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#A63D32] px-1 text-[9px] font-bold text-white tabular-nums">
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-                <span className="truncate max-w-[64px]">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
     </div>
   );
 };
