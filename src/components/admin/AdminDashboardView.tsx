@@ -635,7 +635,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-[11px] text-[#847871]">Budget (€)</label>
+                <label className="mb-1 block text-[11px] text-[#847871]">Budget (DA)</label>
                 <input
                   type="number"
                   min="0"
@@ -831,7 +831,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#2C2420]">Montant (€)</label>
+                  <label className="mb-1 block text-xs font-medium text-[#2C2420]">Montant (DA)</label>
                   <input
                     type="number"
                     required

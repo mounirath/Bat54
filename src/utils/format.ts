@@ -2,12 +2,11 @@ export const AUTO_PURGE_DAYS = 10;
 export const AUTO_PURGE_MS = AUTO_PURGE_DAYS * 24 * 60 * 60 * 1000;
 
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'EUR',
+  const formatted = new Intl.NumberFormat('fr-FR', {
     minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(amount);
+  return `${formatted} DA`;
 }
 
 export function formatDateFr(dateStr: string): string {

@@ -591,7 +591,7 @@ export default function App() {
       id: uid('notif'),
       userId: 'all',
       title: 'Nouvelle cotisation appelée',
-      body: `${campaign.title} (${campaign.amount} €) — échéance le ${campaign.dueDate}.`,
+      body: `${campaign.title} (${campaign.amount} DA) — échéance le ${campaign.dueDate}.`,
       category: 'payment',
       createdAt: Date.now(),
       readBy: ['admin54'],

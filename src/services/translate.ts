@@ -75,6 +75,9 @@ async function fetchSingleTranslation(item: QueueItem): Promise<TranslationResul
   });
   const data = (await response.json().catch(() => ({}))) as Partial<TranslationResult> & { error?: string };
   if (!response.ok || !data.translatedText) {
+    if (response.status === 404) {
+      throw new Error('Service de traduction introuvable (/api/translate). Redéployez avec les fonctions serveur et GEMINI_API_KEY.');
+    }
     throw new Error(data.error ?? 'Échec de la traduction automatique.');
   }
   return {

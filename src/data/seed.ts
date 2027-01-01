@@ -700,7 +700,7 @@ function buildNotifications(): NotificationItem[] {
       id: 'notif_3',
       userId: 'all',
       title: 'Nouvel appel de cotisation',
-      body: 'Charges courantes de janvier 2027 (65 €) — échéance le 10 janvier.',
+      body: 'Charges courantes de janvier 2027 (65 DA) — échéance le 10 janvier.',
       category: 'payment',
       createdAt: now - 2 * DAY,
       readBy: ['admin54'],

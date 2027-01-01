@@ -110,6 +110,12 @@ class LocalStorageAdapter implements DataAdapter {
               }
             );
           }
+          if (Array.isArray(parsed.notifications)) {
+            parsed.notifications = parsed.notifications.map((n) => ({
+              ...n,
+              body: n.body.replace(/€/g, 'DA'),
+            }));
+          }
           return parsed;
         }
       }

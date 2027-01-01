@@ -95,7 +95,7 @@ async function translateSingleWithGemini(
   const interaction = await ai.interactions.create({
     model: 'gemini-helium',
     input: text,
-    system_instruction: `Tu es un traducteur instantané bilingue expert pour l'application de copropriété "Bâtiment 54". Traduis fidèlement et naturellement du ${sourceName} vers le ${targetName}. ${CONDO_GLOSSARY_NOTE} Préserve le ton, les emojis, les noms propres, les numéros d'appartement (ex: Appt 04), les dates, les heures, les montants en euros et les retours à la ligne. Renvoie UNIQUEMENT le texte traduit, sans guillemets ni commentaire.`,
+    system_instruction: `Tu es un traducteur instantané bilingue expert pour l'application de copropriété "Bâtiment 54". Traduis fidèlement et naturellement du ${sourceName} vers le ${targetName}. ${CONDO_GLOSSARY_NOTE} Préserve le ton, les emojis, les noms propres, les numéros d'appartement (ex: Appt 04), les dates, les heures, les montants en dinars algériens (DA) et les retours à la ligne. Renvoie UNIQUEMENT le texte traduit, sans guillemets ni commentaire.`,
     generation_config: {
       thinking_level: 'minimal',
     },
@@ -245,7 +245,7 @@ async function startServer() {
         const interaction = await ai.interactions.create({
           model: 'gemini-helium',
           input: JSON.stringify(payload),
-          system_instruction: `Tu es un traducteur bilingue instantané français/arabe expert pour l'application de copropriété "Bâtiment 54". Pour chaque élément du tableau JSON reçu, traduis "text" vers la langue "target" ("ar" = arabe moderne standard clair et naturel, "fr" = français naturel, poli et courant). ${CONDO_GLOSSARY_NOTE} Conserve les emojis, noms propres, numéros d'appartement, heures, dates, montants en euros et retours à la ligne. Renvoie strictement le tableau JSON avec les champs "i" et "translatedText".`,
+          system_instruction: `Tu es un traducteur bilingue instantané français/arabe expert pour l'application de copropriété "Bâtiment 54". Pour chaque élément du tableau JSON reçu, traduis "text" vers la langue "target" ("ar" = arabe moderne standard clair et naturel, "fr" = français naturel, poli et courant). ${CONDO_GLOSSARY_NOTE} Conserve les emojis, noms propres, numéros d'appartement, heures, dates, montants en dinars algériens (DA) et retours à la ligne. Renvoie strictement le tableau JSON avec les champs "i" et "translatedText".`,
           generation_config: {
             thinking_level: 'minimal',
           },

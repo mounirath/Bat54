@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
-import { Building2, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { Building2, ChevronDown, Eye, EyeOff, Lock, User } from 'lucide-react';
 import { ASSETS } from '../../data/seed';
 import { PWAInstallButton } from '../ui/PWAComponents';
 import { LanguageToggle } from '../ui/Common';
 import { useI18n } from '../../i18n/I18nContext';
+
+const ACCOUNT_OPTIONS = [
+  { value: 'admin54', label: 'Admin54' },
+  ...Array.from({ length: 40 }, (_, i) => {
+    const num = String(i + 1).padStart(2, '0');
+    return { value: `appt${num}`, label: `App${num}` };
+  }),
+];
 
 interface LoginScreenProps {
   onLogin: (userId: string, password: string) => { ok: boolean; error?: string };
@@ -126,17 +134,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#847871]" />
-                  <input
+                  <select
                     id="login-id"
-                    type="text"
                     dir="ltr"
-                    autoComplete="username"
                     required
                     value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="appt01 / admin54"
-                    className="h-11 w-full rounded-lg border border-[#DCD7CE] bg-[#FDFCFA] ps-10 pe-3.5 text-sm text-[#2C2420] placeholder:text-[#A39891] focus:border-[#A63D32] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#A63D32]/15"
-                  />
+                    onChange={(e) => {
+                      setIdentifier(e.target.value);
+                      setError('');
+                    }}
+                    className={`h-11 w-full appearance-none rounded-lg border border-[#DCD7CE] bg-[#FDFCFA] ps-10 pe-10 text-sm focus:border-[#A63D32] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#A63D32]/15 ${
+                      identifier ? 'text-[#2C2420]' : 'text-[#A39891]'
+                    }`}
+                  >
+                    <option value="" disabled>
+                      {lang === 'ar' ? 'اختر المستخدم…' : 'Sélectionner un utilisateur…'}
+                    </option>
+                    {ACCOUNT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value} className="text-[#2C2420]">
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#847871]" />
                 </div>
               </div>
 
