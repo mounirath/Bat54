@@ -61,6 +61,17 @@ class LocalStorageAdapter implements DataAdapter {
               m.url === oldFacade ? { ...m, url: newFacade } : m
             ),
           }));
+          const tenantsOnly = parsed.users.filter((u) => u.role === 'tenant');
+          const maxFloor = tenantsOnly.reduce((m, u) => Math.max(m, u.floor), 0);
+          if (maxFloor <= 5) {
+            let tIndex = 0;
+            parsed.users = parsed.users.map((u) => {
+              if (u.role !== 'tenant') return u;
+              const floor = Math.min(9, Math.floor((tIndex * 9) / 40) + 1);
+              tIndex += 1;
+              return { ...u, floor };
+            });
+          }
           return parsed;
         }
       }

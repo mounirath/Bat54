@@ -88,7 +88,7 @@ interface I18nStrings {
 
 const FR_STRINGS: I18nStrings = {
   brand: 'Bâtiment 54',
-  tagline: '40 appartements sur 5 étages',
+  tagline: '40 appartements sur 9 étages',
   navFeed: 'Accueil',
   navWorks: 'Travaux',
   navDues: 'Cotisations',
@@ -171,7 +171,7 @@ const FR_STRINGS: I18nStrings = {
 
 const AR_STRINGS: I18nStrings = {
   brand: 'عمارة 54',
-  tagline: '40 شقة على 5 طوابق',
+  tagline: '40 شقة على 9 طوابق',
   navFeed: 'الرئيسية',
   navWorks: 'الأشغال',
   navDues: 'المستحقات',

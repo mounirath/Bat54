@@ -52,7 +52,7 @@ function buildUsers(): UserAccount[] {
 
   const tenants: UserAccount[] = TENANT_NAMES.map((fullName, index) => {
     const num = String(index + 1).padStart(2, '0');
-    const floor = Math.floor(index / 8) + 1; // 8 appts per floor, floors 1..5
+    const floor = Math.min(9, Math.floor((index * 9) / 40) + 1); // 40 appts distributed across floors 1..9
     const onlineSet = new Set([0, 1, 2, 3, 5, 7, 9, 12, 16, 20, 24, 31]);
     const isOnline = onlineSet.has(index);
     const phoneSuffix = `${String(10 + ((index * 7) % 85)).padStart(2, '0')} ${String(20 + ((index * 11) % 75)).padStart(2, '0')}`;

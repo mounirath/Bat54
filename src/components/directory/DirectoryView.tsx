@@ -72,7 +72,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
             />
           </div>
           <div className="slim-scroll flex items-center gap-1 overflow-x-auto">
-            {(['all', 0, 1, 2, 3, 4, 5] as Array<'all' | number>).map((fl) => (
+            {(['all', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as Array<'all' | number>).map((fl) => (
               <button
                 key={String(fl)}
                 type="button"
