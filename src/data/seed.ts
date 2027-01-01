@@ -350,6 +350,33 @@ function buildPosts(): FeedPost[] {
       ],
     },
     {
+      id: 'post_arabic_welcome',
+      authorId: 'appt04',
+      category: 'discussion',
+      title: 'مساعدة لنقل بعض الكراسي إلى الحديقة',
+      content:
+        'السلام عليكم جميعاً، هل يوجد جار متفرغ يوم الأحد صباحاً الساعة 10:00 للمساعدة في ترتيب الطاولات والكراسي في ساحة العمارة قبل تجمع القهوة؟ شكراً جزيلاً لكم!',
+      media: [],
+      pinned: false,
+      createdAt: now - 2 * DAY,
+      reactions: {
+        like: ['appt01', 'appt02', 'appt07'],
+        solidarity: ['appt03', 'appt10'],
+        useful: [],
+        bravo: ['appt01'],
+      },
+      comments: [
+        {
+          id: 'c_ar_1',
+          authorId: 'appt07',
+          content: 'وعليكم السلام كريم، سأكون موجودة في المدخل الساعة 10:00 إن شاء الله.',
+          createdAt: now - 1 * DAY - 20 * HOUR,
+          likes: ['appt04', 'appt01'],
+          replies: [],
+        },
+      ],
+    },
+    {
       id: 'post_hall_plants',
       authorId: 'appt09',
       category: 'discussion',
@@ -524,6 +551,14 @@ function buildConversationsAndMessages(users: UserAccount[]): { conversations: C
       kind: 'text',
       text: "On se retrouve à 10h30 près des oliviers ?",
       timestamp: now - 25 * 60000,
+    },
+    {
+      id: 'msg_g6_ar',
+      conversationId: 'conv_general',
+      senderId: 'appt07',
+      kind: 'text',
+      text: 'مساء الخير للجميع، سأحضر الشاي والحلويات يوم الأحد في الساحة. أراكم قريباً!',
+      timestamp: now - 14 * 60000,
     },
     // Group Cour & Plantes
     {

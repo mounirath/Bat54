@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Calendar, CheckCircle2, Clock, Wrench } from 'lucide-react';
 import { BuildingWork, WorkStatus } from '../../types';
 import { MediaFrame } from '../ui/Common';
+import { InlineTranslator } from '../ui/InlineTranslator';
+import { useI18n } from '../../i18n/I18nContext';
 import { formatCurrency, formatDateFr } from '../../utils/format';
 
 interface WorksViewProps {
@@ -23,6 +25,7 @@ export const WorksView: React.FC<WorksViewProps> = ({
   onUpdateStatus,
   onGoToAdminWorks,
 }) => {
+  const { t, autoTranslate } = useI18n();
   const [filter, setFilter] = useState<'all' | WorkStatus>('all');
 
   const filtered = useMemo(() => {
@@ -45,10 +48,10 @@ export const WorksView: React.FC<WorksViewProps> = ({
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#E5E2DC] bg-white p-5">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-[#2C2420]">
-            Travaux & entretien
+            {t.worksTitle}
           </h1>
           <p className="mt-1 text-sm text-[#5C514B]">
-            Suivi des interventions en cours et du calendrier prévisionnel de l’immeuble.
+            {t.worksSubtitle}
           </p>
         </div>
         {isAdmin && onGoToAdminWorks && (
@@ -122,6 +125,10 @@ export const WorksView: React.FC<WorksViewProps> = ({
                 <p className="mt-2 text-sm leading-relaxed text-[#5C514B]">
                   {work.description}
                 </p>
+                <InlineTranslator
+                  text={`${work.title}\n\n${work.description}`}
+                  autoTrigger={autoTranslate}
+                />
 
                 <div className="mt-4">
                   <div className="flex items-center justify-between text-xs text-[#5C514B] tabular-nums">

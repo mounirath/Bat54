@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { MessageCircle, Phone, Search, Video } from 'lucide-react';
 import { UserAccount } from '../../types';
 import { Avatar } from '../ui/Common';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface DirectoryViewProps {
   currentUser: UserAccount;
@@ -16,6 +17,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
   onOpenDirectChat,
   onStartDirectCall,
 }) => {
+  const { t } = useI18n();
   const [search, setSearch] = useState('');
   const [floorFilter, setFloorFilter] = useState<number | 'all'>('all');
   const [onlyOnline, setOnlyOnline] = useState(false);
@@ -41,7 +43,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl font-semibold tracking-tight text-[#2C2420]">
-              Annuaire & voisins
+              {t.directoryTitle}
             </h1>
             <p className="mt-1 text-sm text-[#5C514B] tabular-nums">
               40 appartements + syndic · {onlineTotal} voisins actuellement en ligne.

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  HardDrive,
   HardHat,
   Image as ImageIcon,
   KeyRound,
@@ -23,9 +24,12 @@ import {
   WorkStatus,
 } from '../../types';
 import { Avatar } from '../ui/Common';
-import { fileToDataUrl, formatCurrency, formatDateFr, uid } from '../../utils/format';
+import { MediaStoragePanel } from '../ui/MediaStoragePanel';
+import { saveMediaFile } from '../../data/mediaStorage';
+import { useI18n } from '../../i18n/I18nContext';
+import { formatCurrency, formatDateFr, uid } from '../../utils/format';
 
-type AdminTab = 'finance' | 'works' | 'tenants';
+type AdminTab = 'finance' | 'works' | 'tenants' | 'storage';
 
 interface AdminDashboardViewProps {
   initialTab?: AdminTab;
@@ -68,6 +72,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onUpdateTenant,
   onResetPassword,
 }) => {
+  const { t } = useI18n();
   const [tab, setTab] = useState<AdminTab>(initialTab);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>(campaigns[1]?.id ?? campaigns[0]?.id ?? '');
   const [tenantSearch, setTenantSearch] = useState('');
@@ -182,14 +187,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const url = file.type.startsWith('video/')
-        ? URL.createObjectURL(file)
-        : await fileToDataUrl(file);
-      setWorkMedia([
-        { id: uid('wm'), type: file.type.startsWith('video/') ? 'video' : 'image', url, caption: file.name },
-      ]);
+      const kind = file.type.startsWith('video/') ? 'video' : 'image';
+      const saved = await saveMediaFile(file, {
+        kind,
+        source: 'work',
+        fileName: file.name,
+      });
+      setWorkMedia([{ id: uid('wm'), type: kind, url: saved.url, caption: file.name }]);
     } catch {
-      flash('Impossible de charger le média sélectionné.');
+      flash('Impossible de stocker le média (IndexedDB).');
     }
     e.target.value = '';
   };
@@ -290,9 +296,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
-            { id: 'finance', label: 'Finances & cotisations', icon: Wallet },
-            { id: 'works', label: 'Travaux & annonces', icon: HardHat },
-            { id: 'tenants', label: 'Locataires (40)', icon: Users },
+            { id: 'finance', label: t.tabFinance, icon: Wallet },
+            { id: 'works', label: t.tabWorks, icon: HardHat },
+            { id: 'tenants', label: t.tabTenants, icon: Users },
+            { id: 'storage', label: t.tabStorage, icon: HardDrive },
           ] as Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }>
         ).map((item) => {
           const Icon = item.icon;
@@ -754,6 +761,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </table>
           </div>
         </div>
+      )}
+
+      {/* TAB 4: MEDIA STORAGE (IndexedDB 10-day retention) */}
+      {tab === 'storage' && (
+        <MediaStoragePanel
+          onPurged={(count) => {
+            flash(
+              count > 0
+                ? `${count} fichier${count > 1 ? 's' : ''} expiré${count > 1 ? 's' : ''} supprimé${count > 1 ? 's' : ''} d’IndexedDB.`
+                : 'Aucun fichier expiré à supprimer.'
+            );
+          }}
+        />
       )}
 
       {/* Modal: New Fee Campaign */}

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Languages,
   MessageSquarePlus,
   Phone,
   PhoneIncoming,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { ChatMessage, Conversation, MessageKind, PurgeSummary, UserAccount } from '../../types';
 import { Avatar } from '../ui/Common';
+import { MediaStoragePanel } from '../ui/MediaStoragePanel';
+import { useI18n } from '../../i18n/I18nContext';
 import { formatRelativeTime } from '../../utils/format';
 import {
   AutoPurgeBanner,
@@ -55,6 +58,7 @@ export const MessagingView: React.FC<MessagingViewProps> = ({
   onSimulateIncomingCall,
   onDemoAddExpiredAndPurge,
 }) => {
+  const { t, autoTranslate, setAutoTranslate } = useI18n();
   const [mobileShowThread, setMobileShowThread] = useState(Boolean(selectedConversationId));
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [groupName, setGroupName] = useState('');
@@ -108,11 +112,11 @@ export const MessagingView: React.FC<MessagingViewProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Compact auto-purge & quick action bar */}
+      {/* Compact auto-purge, translation & media storage bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E5E2DC] bg-white px-4 py-3 text-xs">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#5C514B]">
           <span>
-            <strong className="text-[#2C2420]">Auto-nettoyage actif</strong> : purge automatique après 10 jours
+            <strong className="text-[#2C2420]">{t.autoTranslate}</strong>
           </span>
           {purgeSummary.totalPurged > 0 && (
             <span className="text-[#1F6E4A] tabular-nums">
@@ -120,7 +124,19 @@ export const MessagingView: React.FC<MessagingViewProps> = ({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoTranslate(!autoTranslate)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-medium transition-colors ${
+              autoTranslate
+                ? 'border-[#A63D32] bg-[#F7EBE9] text-[#A63D32]'
+                : 'border-[#EAE1D5] bg-[#FBF7F2] text-[#5C514B] hover:text-[#2C2420]'
+            }`}
+          >
+            <Languages className="h-3.5 w-3.5" />
+            {autoTranslate ? t.autoTranslateOn : t.autoTranslate}
+          </button>
           {activeConv && (
             <>
               <button
@@ -130,7 +146,7 @@ export const MessagingView: React.FC<MessagingViewProps> = ({
                 title="Ajouter un message fictif de 11 jours et lancer la purge"
               >
                 <Trash2 className="h-3.5 w-3.5 text-[#A15C13]" />
-                Tester la purge
+                {t.testPurge}
               </button>
               <button
                 type="button"
@@ -138,12 +154,14 @@ export const MessagingView: React.FC<MessagingViewProps> = ({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EAE1D5] bg-[#FBF7F2] px-2.5 font-medium text-[#5C514B] hover:text-[#2C2420]"
               >
                 <PhoneIncoming className="h-3.5 w-3.5 text-[#1F6E4A]" />
-                Simuler un appel
+                {t.simulateCall}
               </button>
             </>
           )}
         </div>
       </div>
+
+      <MediaStoragePanel compact />
 
       {/* Main Split Messenger Container */}
       <div className="grid h-[calc(100vh-205px)] min-h-[540px] overflow-hidden rounded-2xl border border-[#E5E2DC] bg-white md:grid-cols-12">

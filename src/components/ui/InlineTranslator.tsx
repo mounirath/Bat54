@@ -1,0 +1,149 @@
+import React, { useEffect, useState } from 'react';
+import { Languages, Loader2 } from 'lucide-react';
+import { AppLang, useI18n } from '../../i18n/I18nContext';
+import { detectTextLanguage, translateText } from '../../services/translate';
+
+interface InlineTranslatorProps {
+  text: string;
+  autoTrigger?: boolean;
+  onDark?: boolean;
+  compact?: boolean;
+}
+
+export const InlineTranslator: React.FC<InlineTranslatorProps> = ({
+  text,
+  autoTrigger = false,
+  onDark = false,
+  compact = false,
+}) => {
+  const { lang, t } = useI18n();
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [sourceLang, setSourceLang] = useState<AppLang | null>(null);
+  const [targetLang, setTargetLang] = useState<AppLang | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [visible, setVisible] = useState(false);
+
+  const detectedSource = detectTextLanguage(text);
+  const desiredTarget: AppLang = autoTrigger
+    ? lang
+    : detectedSource === 'ar'
+      ? 'fr'
+      : 'ar';
+
+  const needsAutoTranslate = autoTrigger && detectedSource !== lang;
+
+  const runTranslation = async (target: AppLang) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await translateText(text, target);
+      setTranslated(res.translatedText);
+      setSourceLang(res.sourceLang);
+      setTargetLang(res.targetLang);
+      setVisible(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de traduction');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    if (!needsAutoTranslate) {
+      return;
+    }
+    if (translated && targetLang === lang) {
+      setVisible(true);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    translateText(text, lang)
+      .then((res) => {
+        if (!active) return;
+        setTranslated(res.translatedText);
+        setSourceLang(res.sourceLang);
+        setTargetLang(res.targetLang);
+        setVisible(true);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Erreur de traduction');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsAutoTranslate, lang, text]);
+
+  if (!text.trim()) return null;
+
+  const buttonLabel = loading
+    ? t.translating
+    : visible
+      ? t.hideTranslation
+      : desiredTarget === 'ar'
+        ? t.translateToAr
+        : t.translateToFr;
+
+  return (
+    <div className={compact ? 'mt-1' : 'mt-2'}>
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => {
+          if (visible && translated) {
+            setVisible(false);
+          } else if (translated && targetLang === desiredTarget) {
+            setVisible(true);
+          } else {
+            runTranslation(desiredTarget);
+          }
+        }}
+        className={`inline-flex items-center gap-1 text-[11px] font-medium transition-colors disabled:opacity-60 ${
+          onDark
+            ? 'text-white/85 hover:text-white'
+            : 'text-[#A63D32] hover:text-[#7D2B22]'
+        }`}
+      >
+        {loading ? (
+          <Loader2 className="h-3 w-3 animate-spin" />
+        ) : (
+          <Languages className="h-3 w-3" />
+        )}
+        <span>{buttonLabel}</span>
+      </button>
+
+      {error && (
+        <p className={`mt-1 text-[11px] ${onDark ? 'text-[#FFE0D9]' : 'text-[#A63D32]'}`}>
+          {error}
+        </p>
+      )}
+
+      {visible && translated && (
+        <div
+          dir={targetLang === 'ar' ? 'rtl' : 'ltr'}
+          className={`mt-1.5 rounded-xl px-3 py-2 text-[13px] leading-relaxed ${
+            onDark
+              ? 'bg-black/20 text-[#FBF7F2]'
+              : 'border border-[#EAE1D5] bg-[#FBF7F2] text-[#2C2420]'
+          }`}
+        >
+          <div
+            className={`mb-0.5 text-[10px] font-medium ${
+              onDark ? 'text-white/70' : 'text-[#847871]'
+            }`}
+          >
+            {sourceLang === 'ar' ? t.translatedFromAr : t.translatedFromFr}
+          </div>
+          <p className="whitespace-pre-wrap">{translated}</p>
+        </div>
+      )}
+    </div>
+  );
+};

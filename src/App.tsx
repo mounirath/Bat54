@@ -22,6 +22,7 @@ import {
   repository,
   saveSessionUserId,
 } from './data/repository';
+import { purgeExpiredMedia } from './data/mediaStorage';
 import { AUTO_PURGE_MS, uid } from './utils/format';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { AppShell } from './components/layout/AppShell';
@@ -115,7 +116,19 @@ export default function App() {
     repository.save(db);
   }, [db]);
 
-  // Periodic 10-day message auto-purge check every 60 seconds
+  // Run 10-day IndexedDB media purge on app startup
+  useEffect(() => {
+    purgeExpiredMedia().then(({ deletedCount }) => {
+      if (deletedCount > 0) {
+        showToast(
+          `${deletedCount} fichier${deletedCount > 1 ? 's' : ''} média (photo/vidéo/audio) de plus de 10 jours supprimé${deletedCount > 1 ? 's' : ''} automatiquement.`,
+          'info'
+        );
+      }
+    });
+  }, [showToast]);
+
+  // Periodic 10-day message & media auto-purge check every 60 seconds
   useEffect(() => {
     const interval = window.setInterval(() => {
       setDb((prev) => {
@@ -129,6 +142,7 @@ export default function App() {
         }
         return prev;
       });
+      purgeExpiredMedia();
     }, 60_000);
     return () => window.clearInterval(interval);
   }, [showToast]);

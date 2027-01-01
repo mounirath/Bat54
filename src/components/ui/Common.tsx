@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
-import { ImageOff } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Clock, Globe, ImageOff } from 'lucide-react';
 import { UserAccount } from '../../types';
 import { getInitials } from '../../utils/format';
+import { isIdbMediaUrl, resolveMediaUrl } from '../../data/mediaStorage';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface AvatarProps {
   user?: UserAccount;
@@ -49,7 +51,7 @@ export const Avatar: React.FC<AvatarProps> = ({
       {showPresence && user && (
         <span
           title={user.isOnline ? 'En ligne' : 'Hors ligne'}
-          className={`${DOT_CLASSES[size]} absolute -bottom-0.5 -right-0.5 rounded-full border-white ${
+          className={`${DOT_CLASSES[size]} absolute -bottom-0.5 -end-0.5 rounded-full border-white ${
             user.isOnline ? 'bg-[#218358]' : 'bg-[#B6ACA5]'
           }`}
         />
@@ -71,7 +73,46 @@ export const MediaFrame: React.FC<MediaFrameProps> = ({
   type = 'image',
   className = 'w-full max-h-[420px] object-cover',
 }) => {
+  const { t } = useI18n();
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(
+    isIdbMediaUrl(src) ? null : src
+  );
+  const [expired, setExpired] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    setExpired(false);
+
+    if (!isIdbMediaUrl(src)) {
+      setResolvedSrc(src);
+      return;
+    }
+
+    setResolvedSrc(null);
+    resolveMediaUrl(src).then((res) => {
+      if (!active) return;
+      if (res.expired || !res.src) {
+        setExpired(true);
+      } else {
+        setResolvedSrc(res.src);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [src]);
+
+  if (expired) {
+    return (
+      <div className="flex h-40 w-full flex-col items-center justify-center gap-2 bg-[#FBF7F2] px-4 text-center text-[#847871]">
+        <Clock className="h-5 w-5 text-[#A15C13]" />
+        <span className="text-xs font-medium text-[#5C514B]">{t.expiredMediaTitle}</span>
+      </div>
+    );
+  }
 
   if (failed || !src) {
     return (
@@ -82,10 +123,18 @@ export const MediaFrame: React.FC<MediaFrameProps> = ({
     );
   }
 
+  if (!resolvedSrc) {
+    return (
+      <div className="flex h-40 w-full items-center justify-center bg-[#F3F2EF] text-xs text-[#847871]">
+        …
+      </div>
+    );
+  }
+
   if (type === 'video') {
     return (
       <video
-        src={src}
+        src={resolvedSrc}
         controls
         playsInline
         preload="metadata"
@@ -97,12 +146,30 @@ export const MediaFrame: React.FC<MediaFrameProps> = ({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
       loading="lazy"
     />
+  );
+};
+
+export const LanguageToggle: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  const { lang, toggleLang } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={toggleLang}
+      className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#EAE1D5] bg-[#FBF7F2] text-xs font-semibold text-[#2C2420] transition-colors hover:bg-[#F2E9DE] ${
+        compact ? 'px-2.5' : 'px-3'
+      }`}
+      title={lang === 'fr' ? 'Passer en arabe (العربية)' : 'التبديل إلى الفرنسية (FR)'}
+      aria-label="Changer de langue"
+    >
+      <Globe className="h-3.5 w-3.5 text-[#A63D32]" />
+      <span>{lang === 'fr' ? 'العربية' : 'FR'}</span>
+    </button>
   );
 };

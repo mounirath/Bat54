@@ -14,9 +14,10 @@ import {
   Wallet,
 } from 'lucide-react';
 import { AppView, NotificationItem, UserAccount } from '../../types';
-import { Avatar } from '../ui/Common';
+import { Avatar, LanguageToggle } from '../ui/Common';
 import { PWAInstallButton } from '../ui/PWAComponents';
 import { formatRelativeTime } from '../../utils/format';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface AppShellProps {
   currentUser: UserAccount;
@@ -49,18 +50,19 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenGeneralGroup,
   children,
 }) => {
+  const { t, lang } = useI18n();
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [contactSearch, setContactSearch] = useState('');
 
   const isAdmin = currentUser.role === 'admin';
 
   const navItems: Array<{ id: AppView; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
-    { id: 'feed', label: 'Accueil', icon: Home },
-    { id: 'works', label: 'Travaux', icon: HardHat },
-    { id: 'dues', label: 'Cotisations', icon: Wallet },
-    { id: 'messages', label: 'Messagerie', icon: MessageCircle, badge: unreadMessagesCount },
-    { id: 'directory', label: 'Voisins', icon: Users },
-    ...(isAdmin ? [{ id: 'admin' as AppView, label: 'Syndic', icon: ShieldCheck }] : []),
+    { id: 'feed', label: t.navFeed, icon: Home },
+    { id: 'works', label: t.navWorks, icon: HardHat },
+    { id: 'dues', label: t.navDues, icon: Wallet },
+    { id: 'messages', label: t.navMessages, icon: MessageCircle, badge: unreadMessagesCount },
+    { id: 'directory', label: t.navDirectory, icon: Users },
+    ...(isAdmin ? [{ id: 'admin' as AppView, label: t.navAdmin, icon: ShieldCheck }] : []),
   ];
 
   const mobileTabs = navItems.slice(0, 5);
@@ -86,7 +88,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="min-h-screen bg-[#F3F2EF] text-[#2C2420]">
       {/* Fixed Facebook-inspired top navigation bar */}
       <header className="sticky top-0 z-40 h-14 border-b border-[#E5E2DC] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-3 sm:px-5">
+        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-3 sm:px-5">
           {/* Zone 1: Single-line brand mark */}
           <button
             type="button"
@@ -97,7 +99,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               54
             </span>
             <span className="font-display text-lg font-semibold tracking-tight text-[#2C2420]">
-              Bâtiment 54
+              {t.brand}
             </span>
           </button>
 
@@ -135,8 +137,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             })}
           </nav>
 
-          {/* Zone 3: Actions (PWA, Notifications, Account) */}
+          {/* Zone 3: Actions (Lang, PWA, Notifications, Account) */}
           <div className="flex shrink-0 items-center gap-2">
+            <LanguageToggle compact />
             <div className="hidden sm:block">
               <PWAInstallButton />
             </div>
@@ -296,7 +299,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               >
                 <span className="flex items-center gap-3">
                   <Bell className="h-[18px] w-[18px]" />
-                  Notifications
+                  {t.navNotifications}
                 </span>
                 {unreadNotifications.length > 0 && (
                   <span className="rounded-full bg-[#2C2420] px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
@@ -310,17 +313,17 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="rounded-2xl border border-[#EAE1D5] bg-[#FBF7F2] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#2C2420]">
               <Building2 className="h-4 w-4 text-[#A63D32]" />
-              <span>Bâtiment 54</span>
+              <span>{t.brand}</span>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[#5C514B]">
-              40 appartements sur 5 étages. Les messages de discussion sont purgés automatiquement après 10 jours.
+              {t.tagline}. {t.purgeNoteShort}
             </p>
             <button
               type="button"
               onClick={onOpenGeneralGroup}
               className="mt-3 w-full rounded-lg border border-[#EAE1D5] bg-white px-3 py-2 text-xs font-medium text-[#2C2420] transition-colors hover:border-[#A63D32]/40 hover:text-[#A63D32]"
             >
-              Ouvrir le groupe général
+              {t.openGeneralGroup}
             </button>
           </div>
 
@@ -339,20 +342,20 @@ export const AppShell: React.FC<AppShellProps> = ({
               <div className="border-b border-[#EFECE6] px-4 py-3.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-sm font-semibold text-[#2C2420]">
-                    Voisins
+                    {t.neighbors}
                   </h2>
                   <span className="text-xs text-[#847871] tabular-nums">
-                    {onlineCount} en ligne
+                    {onlineCount} {t.online.toLowerCase()}
                   </span>
                 </div>
                 <div className="relative mt-2.5">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#847871]" />
+                  <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#847871]" />
                   <input
                     type="search"
                     value={contactSearch}
                     onChange={(e) => setContactSearch(e.target.value)}
-                    placeholder="Chercher un voisin ou appt…"
-                    className="h-9 w-full rounded-lg bg-[#F3F2EF] pl-8 pr-3 text-xs text-[#2C2420] placeholder:text-[#847871] focus:outline-none focus:ring-2 focus:ring-[#A63D32]/20"
+                    placeholder={t.searchNeighbor}
+                    className="h-9 w-full rounded-lg bg-[#F3F2EF] ps-8 pe-3 text-xs text-[#2C2420] placeholder:text-[#847871] focus:outline-none focus:ring-2 focus:ring-[#A63D32]/20"
                   />
                 </div>
               </div>
@@ -366,7 +369,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenDirectChat(neighbor.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
                     >
                       <Avatar user={neighbor} size="sm" showPresence />
                       <div className="min-w-0 flex-1">
@@ -374,7 +377,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                           {neighbor.fullName}
                         </div>
                         <div className="truncate text-[11px] text-[#847871]">
-                          {neighbor.apartment} · {neighbor.isOnline ? 'En ligne' : 'Hors ligne'}
+                          {neighbor.apartment} · {neighbor.isOnline ? t.online : t.offline}
                         </div>
                       </div>
                     </button>
@@ -383,8 +386,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                         type="button"
                         onClick={() => onStartDirectCall(neighbor.id, 'audio')}
                         className="flex h-7 w-7 items-center justify-center rounded-lg text-[#5C514B] hover:bg-white hover:text-[#A63D32]"
-                        title="Appel vocal"
-                        aria-label={`Appel vocal avec ${neighbor.fullName}`}
+                        title={t.voiceCall}
+                        aria-label={`${t.voiceCall} ${neighbor.fullName}`}
                       >
                         <Phone className="h-3.5 w-3.5" />
                       </button>
@@ -392,8 +395,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                         type="button"
                         onClick={() => onStartDirectCall(neighbor.id, 'video')}
                         className="flex h-7 w-7 items-center justify-center rounded-lg text-[#5C514B] hover:bg-white hover:text-[#A63D32]"
-                        title="Appel vidéo"
-                        aria-label={`Appel vidéo avec ${neighbor.fullName}`}
+                        title={t.videoCall}
+                        aria-label={`${t.videoCall} ${neighbor.fullName}`}
                       >
                         <Video className="h-3.5 w-3.5" />
                       </button>
@@ -405,7 +408,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   onClick={() => onChangeView('directory')}
                   className="mt-1 w-full rounded-lg px-3 py-2 text-center text-xs font-medium text-[#A63D32] hover:bg-[#F7EBE9]"
                 >
-                  Voir les 40 voisins
+                  {t.seeAllNeighbors} {lang === 'ar' ? '' : ''}
                 </button>
               </div>
             </div>

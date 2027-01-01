@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { AlertCircle, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import { FeeCampaign, PaymentStatus, TenantPayment, UserAccount } from '../../types';
+import { useI18n } from '../../i18n/I18nContext';
 import { formatCurrency, formatDateFr } from '../../utils/format';
 
 interface DuesViewProps {
@@ -28,6 +29,7 @@ export const DuesView: React.FC<DuesViewProps> = ({
   payments,
   onGoToAdminFinance,
 }) => {
+  const { t } = useI18n();
   const isAdmin = currentUser.role === 'admin';
 
   const summary = useMemo(() => {
@@ -56,7 +58,7 @@ export const DuesView: React.FC<DuesViewProps> = ({
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#E5E2DC] bg-white p-5">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-[#2C2420]">
-            {isAdmin ? 'Cotisations de la copropriété' : 'Mes cotisations'}
+            {isAdmin ? t.duesAdminTitle : t.duesTitle}
           </h1>
           <p className="mt-1 text-sm text-[#5C514B]">
             {isAdmin

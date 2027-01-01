@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import { ChatMessage, Conversation, MessageKind, UserAccount } from '../../types';
 import { Avatar, MediaFrame } from '../ui/Common';
-import { daysUntilPurge, fileToDataUrl, formatDuration, formatTimeFr } from '../../utils/format';
+import { InlineTranslator } from '../ui/InlineTranslator';
+import { isIdbMediaUrl, resolveMediaUrl, saveMediaFile } from '../../data/mediaStorage';
+import { useI18n } from '../../i18n/I18nContext';
+import { daysUntilPurge, formatDuration, formatTimeFr } from '../../utils/format';
 
 export function getConversationDisplay(
   conv: Conversation,
@@ -46,18 +49,19 @@ export function getConversationDisplay(
   };
 }
 
-export const AutoPurgeBanner: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
-  <div
-    className={`flex items-start gap-2 border-b border-[#EAE1D5] bg-[#FBF7F2] text-[#5C514B] ${
-      compact ? 'px-3 py-2 text-[11px] leading-snug' : 'px-4 py-2.5 text-xs'
-    }`}
-  >
-    <Clock className={`${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} mt-0.5 shrink-0 text-[#A15C13]`} />
-    <span>
-      Les messages sont automatiquement supprimés après 10 jours pour libérer de l’espace.
-    </span>
-  </div>
-);
+export const AutoPurgeBanner: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  const { t } = useI18n();
+  return (
+    <div
+      className={`flex items-start gap-2 border-b border-[#EAE1D5] bg-[#FBF7F2] text-[#5C514B] ${
+        compact ? 'px-3 py-2 text-[11px] leading-snug' : 'px-4 py-2.5 text-xs'
+      }`}
+    >
+      <Clock className={`${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} mt-0.5 shrink-0 text-[#A15C13]`} />
+      <span>{t.purgeBanner}</span>
+    </div>
+  );
+};
 
 interface VoicePlayerProps {
   src?: string;
@@ -70,6 +74,27 @@ export const VoicePlayer: React.FC<VoicePlayerProps> = ({ src, duration = 6, isM
   const simTimerRef = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [resolvedAudioSrc, setResolvedAudioSrc] = useState<string | null>(
+    src && !isIdbMediaUrl(src) ? src : null
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!src) {
+      setResolvedAudioSrc(null);
+      return;
+    }
+    if (!isIdbMediaUrl(src)) {
+      setResolvedAudioSrc(src);
+      return;
+    }
+    resolveMediaUrl(src).then((res) => {
+      if (active) setResolvedAudioSrc(res.src);
+    });
+    return () => {
+      active = false;
+    };
+  }, [src]);
 
   useEffect(() => {
     return () => {
@@ -78,7 +103,7 @@ export const VoicePlayer: React.FC<VoicePlayerProps> = ({ src, duration = 6, isM
   }, []);
 
   const togglePlay = async () => {
-    if (src && audioRef.current) {
+    if (resolvedAudioSrc && audioRef.current) {
       if (playing) {
         audioRef.current.pause();
         setPlaying(false);
@@ -121,10 +146,10 @@ export const VoicePlayer: React.FC<VoicePlayerProps> = ({ src, duration = 6, isM
 
   return (
     <div className="flex min-w-[200px] items-center gap-2.5 py-0.5">
-      {src && (
+      {resolvedAudioSrc && (
         <audio
           ref={audioRef}
-          src={src}
+          src={resolvedAudioSrc}
           onTimeUpdate={(e) => setElapsed(e.currentTarget.currentTime)}
           onEnded={() => {
             setPlaying(false);
@@ -192,6 +217,7 @@ export const MessageList: React.FC<MessageListProps> = ({
   showSenderNames,
   compact = false,
 }) => {
+  const { autoTranslate } = useI18n();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -259,13 +285,17 @@ export const MessageList: React.FC<MessageListProps> = ({
                   <VoicePlayer src={msg.mediaUrl} duration={msg.audioDuration} isMine={isMine} />
                 )}
                 {msg.text && (
-                  <p
-                    className={`whitespace-pre-wrap text-[13px] leading-relaxed ${
-                      msg.kind === 'image' || msg.kind === 'video' ? 'px-2 py-1.5' : ''
-                    }`}
-                  >
-                    {msg.text}
-                  </p>
+                  <div className={msg.kind === 'image' || msg.kind === 'video' ? 'px-2 py-1.5' : ''}>
+                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed">
+                      {msg.text}
+                    </p>
+                    <InlineTranslator
+                      text={msg.text}
+                      autoTrigger={autoTranslate && !isMine}
+                      onDark={isMine}
+                      compact
+                    />
+                  </div>
                 )}
               </div>
               <span className="mt-0.5 px-1 text-[10px] text-[#847871] tabular-nums">
@@ -322,10 +352,14 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, compac
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const url = kind === 'video' ? URL.createObjectURL(file) : await fileToDataUrl(file);
-      onSend({ kind, mediaUrl: url, text: undefined });
+      const saved = await saveMediaFile(file, {
+        kind,
+        source: 'chat',
+        fileName: file.name,
+      });
+      onSend({ kind, mediaUrl: saved.url, text: undefined });
     } catch {
-      setMicNote('Impossible de joindre ce fichier.');
+      setMicNote('Impossible de stocker ce fichier (IndexedDB).');
     }
     e.target.value = '';
   };
@@ -349,15 +383,21 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({ onSend, compac
         recorder.onstop = () => {
           const duration = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
           const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-          const reader = new FileReader();
-          reader.onload = () => {
-            onSend({
-              kind: 'audio',
-              mediaUrl: String(reader.result),
-              audioDuration: duration,
+          saveMediaFile(blob, {
+            kind: 'audio',
+            source: 'chat',
+            fileName: `vocal_${Date.now()}.webm`,
+          })
+            .then((saved) => {
+              onSend({
+                kind: 'audio',
+                mediaUrl: saved.url,
+                audioDuration: duration,
+              });
+            })
+            .catch(() => {
+              onSend({ kind: 'audio', audioDuration: duration });
             });
-          };
-          reader.readAsDataURL(blob);
           stream.getTracks().forEach((t) => t.stop());
           streamRef.current = null;
         };

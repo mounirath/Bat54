@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Heart,
   Image as ImageIcon,
+  Languages,
   Lightbulb,
   MessageSquare,
   Pin,
@@ -21,7 +22,10 @@ import {
   UserAccount,
 } from '../../types';
 import { Avatar, MediaFrame } from '../ui/Common';
-import { fileToDataUrl, formatRelativeTime, uid } from '../../utils/format';
+import { InlineTranslator } from '../ui/InlineTranslator';
+import { saveMediaFile } from '../../data/mediaStorage';
+import { useI18n } from '../../i18n/I18nContext';
+import { formatRelativeTime, uid } from '../../utils/format';
 
 interface FeedViewProps {
   currentUser: UserAccount;
@@ -100,6 +104,7 @@ const CommentNode: React.FC<CommentNodeProps> = ({
             <p className="mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed text-[#2C2420]">
               {comment.content}
             </p>
+            <InlineTranslator text={comment.content} compact />
           </div>
           <div className="mt-1 flex items-center gap-4 px-2 text-[11px] text-[#5C514B]">
             <span>{formatRelativeTime(comment.createdAt)}</span>
@@ -176,6 +181,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
   onDeletePost,
   onOpenDirectChat,
 }) => {
+  const { t, autoTranslate, setAutoTranslate } = useI18n();
   const [filter, setFilter] = useState<'all' | PostCategory>('all');
   const [composerOpen, setComposerOpen] = useState(false);
   const [postTitle, setPostTitle] = useState('');
@@ -210,22 +216,26 @@ export const FeedView: React.FC<FeedViewProps> = ({
     setComposerOpen(true);
 
     for (const file of files) {
-      if (type === 'image' && file.size > 4 * 1024 * 1024) {
-        setMediaError('Image trop volumineuse (max 4 Mo).');
+      if (type === 'image' && file.size > 15 * 1024 * 1024) {
+        setMediaError('Image trop volumineuse (max 15 Mo).');
         continue;
       }
-      if (type === 'video' && file.size > 20 * 1024 * 1024) {
-        setMediaError('Vidéo trop volumineuse (max 20 Mo).');
+      if (type === 'video' && file.size > 60 * 1024 * 1024) {
+        setMediaError('Vidéo trop volumineuse (max 60 Mo).');
         continue;
       }
       try {
-        const url = type === 'video' ? URL.createObjectURL(file) : await fileToDataUrl(file);
+        const saved = await saveMediaFile(file, {
+          kind: type,
+          source: 'feed',
+          fileName: file.name,
+        });
         setMediaList((prev) => [
           ...prev,
-          { id: uid('media'), type, url, caption: file.name },
+          { id: uid('media'), type, url: saved.url, caption: file.name },
         ]);
       } catch {
-        setMediaError('Impossible de charger le média.');
+        setMediaError('Impossible d’enregistrer le média dans le stockage local (10 jours).');
       }
     }
     e.target.value = '';
@@ -262,10 +272,10 @@ export const FeedView: React.FC<FeedViewProps> = ({
   };
 
   const filterTabs: Array<{ id: 'all' | PostCategory; label: string }> = [
-    { id: 'all', label: 'Tout voir' },
-    { id: 'official', label: 'Annonces officielles' },
-    { id: 'works', label: 'Travaux' },
-    { id: 'discussion', label: 'Discussions voisins' },
+    { id: 'all', label: t.allPosts },
+    { id: 'official', label: t.officialPosts },
+    { id: 'works', label: t.worksPosts },
+    { id: 'discussion', label: t.neighborPosts },
   ];
 
   return (
@@ -277,9 +287,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
           <button
             type="button"
             onClick={() => setComposerOpen(true)}
-            className="flex h-11 flex-1 items-center rounded-full bg-[#F3F2EF] px-4 text-left text-sm text-[#5C514B] transition-colors hover:bg-[#EAE7E0]"
+            className="flex h-11 flex-1 items-center rounded-full bg-[#F3F2EF] px-4 text-start text-sm text-[#5C514B] transition-colors hover:bg-[#EAE7E0]"
           >
-            Quoi de neuf, {firstName} ?
+            {t.whatsNew}, {firstName} ?
           </button>
         </div>
 
@@ -432,25 +442,41 @@ export const FeedView: React.FC<FeedViewProps> = ({
         )}
       </section>
 
-      {/* Filter Bar */}
-      <div className="slim-scroll flex items-center gap-1.5 overflow-x-auto pb-1">
-        {filterTabs.map((tab) => {
-          const active = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
-                active
-                  ? 'bg-[#2C2420] text-[#FBF7F2]'
-                  : 'border border-[#E5E2DC] bg-white text-[#5C514B] hover:bg-[#FBF7F2] hover:text-[#2C2420]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Filter Bar + Auto-translate Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="slim-scroll flex items-center gap-1.5 overflow-x-auto pb-1">
+          {filterTabs.map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`whitespace-nowrap shrink-0 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[#2C2420] text-[#FBF7F2]'
+                    : 'border border-[#E5E2DC] bg-white text-[#5C514B] hover:bg-[#FBF7F2] hover:text-[#2C2420]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setAutoTranslate(!autoTranslate)}
+          className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-medium transition-colors ${
+            autoTranslate
+              ? 'border-[#A63D32] bg-[#F7EBE9] text-[#A63D32]'
+              : 'border-[#E5E2DC] bg-white text-[#5C514B] hover:bg-[#FBF7F2]'
+          }`}
+          title={autoTranslate ? t.autoTranslateOn : t.autoTranslateOff}
+        >
+          <Languages className="h-3.5 w-3.5" />
+          <span>{t.autoTranslate}</span>
+        </button>
       </div>
 
       {/* Feed Cards */}
@@ -567,6 +593,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-[#2C2420]">
                     {post.content}
                   </p>
+                )}
+                {(post.title || post.content) && (
+                  <InlineTranslator
+                    text={[post.title, post.content].filter(Boolean).join('\n\n')}
+                    autoTrigger={autoTranslate}
+                  />
                 )}
               </div>
 

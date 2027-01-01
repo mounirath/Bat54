@@ -1,6 +1,7 @@
 import React from 'react';
 import { Bell, CheckCheck, HardHat, Megaphone, MessageCircle, Wallet } from 'lucide-react';
 import { NotificationItem } from '../../types';
+import { useI18n } from '../../i18n/I18nContext';
 import { formatRelativeTime } from '../../utils/format';
 
 interface NotificationsViewProps {
@@ -25,6 +26,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   onMarkAllRead,
   onOpenNotification,
 }) => {
+  const { t } = useI18n();
   const unreadCount = notifications.filter((n) => !n.readBy.includes(currentUserId)).length;
 
   return (
@@ -32,7 +34,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E2DC] bg-white p-5">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-[#2C2420]">
-            Notifications
+            {t.notificationsTitle}
           </h1>
           <p className="mt-1 text-sm text-[#5C514B]">
             {unreadCount > 0
