@@ -1,6 +1,7 @@
 import { AppLang } from '../i18n/I18nContext';
 
 const CACHE_KEY = 'batiment54_translations_v3';
+const API_BASE = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 export interface TranslationResult {
   translatedText: string;
@@ -68,7 +69,7 @@ export function getCachedTranslation(text: string, targetLang: AppLang): Transla
 }
 
 async function fetchSingleTranslation(item: QueueItem): Promise<TranslationResult> {
-  const response = await fetch('/api/translate', {
+  const response = await fetch(`${API_BASE}/api/translate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: item.text, targetLang: item.targetLang }),
@@ -119,7 +120,7 @@ async function flushBatchQueue() {
 
   // Multiple items are translated together in one fast batch request
   try {
-    const response = await fetch('/api/translate-batch', {
+    const response = await fetch(`${API_BASE}/api/translate-batch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

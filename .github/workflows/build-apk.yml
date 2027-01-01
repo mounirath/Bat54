@@ -1,0 +1,96 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "URL du backend de traduction (ex: https://bat54.vercel.app)"
+        required: false
+        default: "https://bat54.vercel.app"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Bâtiment 54 APK
+    runs-on: ubuntu-latest
+
+    env:
+      VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || vars.VITE_API_BASE_URL || 'https://bat54.vercel.app' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app (Vite)
+        run: npm run build
+
+      - name: Add Capacitor Android project
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
+          if [ ! -d "android" ]; then
+            npx cap add android
+          else
+            npx cap sync android
+          fi
+
+      - name: Ensure Android permissions for calls & voice messages
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const file = 'android/app/src/main/AndroidManifest.xml';
+          let xml = fs.readFileSync(file, 'utf8');
+          const perms = [
+            'android.permission.INTERNET',
+            'android.permission.CAMERA',
+            'android.permission.RECORD_AUDIO',
+            'android.permission.MODIFY_AUDIO_SETTINGS',
+          ];
+          for (const p of perms) {
+            if (!xml.includes(p)) {
+              xml = xml.replace('<application', `    <uses-permission android:name="${p}" />\n\n    <application`);
+            }
+          }
+          fs.writeFileSync(file, xml, 'utf8');
+          EOF
+
+      - name: Sync web assets into Android project
+        run: npx cap copy android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Batiment54-debug.apk
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Batiment54-APK
+          path: Batiment54-debug.apk
+          retention-days: 30

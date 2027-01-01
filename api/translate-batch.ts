@@ -6,8 +6,10 @@ interface ServerlessReq {
 }
 
 interface ServerlessRes {
+  setHeader: (name: string, value: string) => void;
   status: (code: number) => ServerlessRes;
   json: (body: unknown) => void;
+  end: () => void;
 }
 
 interface TranslationItem {
@@ -46,6 +48,15 @@ function extractJsonArray(raw: string): Array<{ i: number; translatedText: strin
 }
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Méthode non autorisée.' });
     return;

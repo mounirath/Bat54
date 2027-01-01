@@ -1,0 +1,11 @@
+{
+  "appId": "com.batiment54.app",
+  "appName": "Bâtiment 54",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
