@@ -1,7 +1,7 @@
 import { AppDatabase, BuildingWork, Conversation, ChatMessage, FeedPost, FeeCampaign, NotificationItem, TenantPayment, UserAccount } from '../types';
 
 export const ASSETS = {
-  facade: '/src/assets/images/batiment54_facade_1798823272735.jpg',
+  facade: '/assets/aistudio/1798708385034_df9dde34.jpg',
   courtyard: '/src/assets/images/post_courtyard_fete_1798823273230.jpg',
   elevator: '/src/assets/images/post_elevator_work_1798823275822.jpg',
   roof: '/src/assets/images/post_roof_terrace_1798823275142.jpg',

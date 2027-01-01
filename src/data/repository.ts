@@ -53,6 +53,14 @@ class LocalStorageAdapter implements DataAdapter {
       if (raw) {
         const parsed = JSON.parse(raw) as AppDatabase;
         if (parsed && Array.isArray(parsed.users) && parsed.users.length >= 40) {
+          const oldFacade = '/src/assets/images/batiment54_facade_1798823272735.jpg';
+          const newFacade = '/assets/aistudio/1798708385034_df9dde34.jpg';
+          parsed.posts = parsed.posts.map((post) => ({
+            ...post,
+            media: post.media.map((m) =>
+              m.url === oldFacade ? { ...m, url: newFacade } : m
+            ),
+          }));
           return parsed;
         }
       }

@@ -47,7 +47,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
           src={ASSETS.facade}
           alt={t.brand}
           referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover opacity-80"
+          className="absolute inset-0 h-full w-full object-cover object-[center_22%] opacity-90"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#241D19]/92 via-[#241D19]/35 to-[#241D19]/45" />
 
@@ -93,7 +93,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
                 src={ASSETS.facade}
                 alt={t.brand}
                 referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-[center_22%]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#241D19]/80 via-[#241D19]/20 to-transparent" />
               <div className="absolute end-3 top-3">
